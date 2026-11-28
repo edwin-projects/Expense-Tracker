@@ -3106,7 +3106,7 @@ body { transition: background 0.25s ease; }
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-11-12-02';
+const APP_VERSION = '2026-11-28-01';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -7118,7 +7118,7 @@ function populateReimbursesPicker(selId, paidByPref, currentValue) {
     if (linked) recent.unshift(linked);
   }
   const opt = e => {
-    const label = [e.date, e.category, fmtINR(e.amount), e.desc].filter(Boolean).join(' · ');
+    const label = [fmtINR(e.amount), e.category, e.desc, fmtDate(e.date)].filter(Boolean).join(' | ');
     return `<option value="${e.id}"${e.id === currentValue ? ' selected' : ''}>${escapeHtml(label)}</option>`;
   };
   sel.innerHTML = `<option value="">— Not linked —</option>` + recent.map(opt).join('');
