@@ -2048,22 +2048,27 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .period-btn { box-shadow: inset 0 0 0 1px var(--border2); }
 .period-btn.active { background: var(--grad-gold); color: var(--grad-gold-ink); box-shadow: 0 4px 14px rgba(214,178,90,.3); }
 .stat-card.amber, .stat-card.networth, .stat-card.liab-tint, .stat-card.noness, .stat-card.ess, .stat-card.fun, .stat-card.longterm, .stat-card.deficit, .stat-card.surplus { background: linear-gradient(160deg, #1a2c24 0%, #121f19 100%); }
-/* Room to breathe: every tile is a centred stack — label, figure, then the change and note beneath. */
-.stat-head, .stat-card.full .stat-head { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3px; }
-.stat-right, .stat-card.full .stat-right { flex-direction: row; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; max-width: none; flex-wrap: wrap; }
+/* Snug: tiles stay centred stacks, with just enough air to read. */
+.stat-head, .stat-card.full .stat-head { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1px; }
+.stat-right, .stat-card.full .stat-right { flex-direction: row; align-items: center; justify-content: center; gap: 8px; margin-top: 1px; max-width: none; flex-wrap: wrap; }
 .stat-noterow { max-width: none; }
-.stat-grid { gap: 10px; margin-bottom: 10px; }
-.stat-card { padding: 14px 12px 14px; }
-.stat-lbl { margin-bottom: 4px; }
-.stat-val { font-size: 21px; }
-.stat-card.full .stat-val { font-size: 26px; }
-.stat-card.networth .stat-val { font-size: 28px; }
-.sec-label { margin: 24px 0 8px 3px; }
-.period-row { gap: 8px; margin: 8px 0 10px; }
-.period-btn { padding: 8px 14px; font-size: 12.5px; }
-.dash-allrow { margin: 8px 0 12px; }
-.settle-card { padding: 14px 16px 14px; margin: 6px 0 10px; }
-.settle-head { margin-top: 10px; }
+.stat-grid { gap: 5px; margin-bottom: 5px; }
+.stat-card { padding: 8px 8px 8px; }
+.stat-lbl { margin-bottom: 2px; }
+.stat-val { font-size: 19px; }
+.stat-card.full .stat-val { font-size: 24px; }
+.stat-card.networth .stat-val { font-size: 26px; }
+.sec-label { margin: 12px 0 5px 3px; }
+.period-row { gap: 5px; margin: 4px 0 6px; }
+.period-btn { padding: 5px 11px; font-size: 11.5px; }
+.dash-allrow { margin: 4px 0 6px; }
+.settle-card { padding: 8px 12px 8px; margin: 3px 0 5px; }
+.settle-head { margin-top: 4px; }
+.bank-card { margin-bottom: 5px; }
+.bank-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--divider); font-size: 13.5px; cursor: pointer; }
+.bank-row .bank-amt { font-variant-numeric: tabular-nums; font-weight: 500; }
+.bank-row.total { cursor: default; font-weight: 600; }
+.bank-row.total .bank-amt { color: var(--green); }
 </style>
 </head>
 <body>
@@ -2424,6 +2429,22 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
       </div>
       <div class="settle-since" id="d-settle-since"></div>
       <div class="settle-detail" id="d-settle-detail"></div>
+    </div>
+
+    <div class="sum-card bank-card collapsed" id="d-bank-card" style="display:none">
+      <div class="sum-card-head" onclick="toggleSumCard(this)">
+        <div>
+          <span class="sec-label" style="margin:0">Bank Balance</span>
+          <div class="sum-card-sub" id="d-bank-sub"></div>
+        </div>
+        <div class="sum-card-right">
+          <span class="sum-card-highlight" id="d-bank-total" style="color:var(--green)">₹0</span>
+          <span class="sum-card-chevron">▾</span>
+        </div>
+      </div>
+      <div class="sum-card-body" style="padding:0 0 4px">
+        <div id="d-bank-list"></div>
+      </div>
     </div>
 
     <div class="sec-label">Cash Flow</div>
@@ -3137,7 +3158,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-07';
+const APP_VERSION = '2026-12-02-08';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -7450,7 +7471,28 @@ function renderTypeBreakdown(boxId, barId, legendId, accts, total, expandedType,
   box.style.display = '';
 }
 
+// Bank balance tile: every live Bank account and what it holds today, with cash in hand
+// noted beside the total. Tapping an account opens its transactions in the Log.
+function renderBankCard() {
+  const card = document.getElementById('d-bank-card');
+  if (!card) return;
+  const live = S.accounts.filter(a => !a.archived);
+  const banks = live.filter(a => a.type === 'Bank').sort((x, y) => accountBalance(y) - accountBalance(x));
+  const cash = live.filter(a => a.type === 'Cash').reduce((t, a) => t + accountBalance(a), 0);
+  if (!banks.length) { card.style.display = 'none'; return; }
+  const total = banks.reduce((t, a) => t + accountBalance(a), 0);
+  card.style.display = '';
+  document.getElementById('d-bank-total').textContent = '₹' + fmt(Math.round(total));
+  document.getElementById('d-bank-sub').textContent = banks.length + (banks.length > 1 ? ' accounts' : ' account')
+    + (cash ? ' · + ₹' + fmt(Math.round(cash)) + ' cash in hand' : '');
+  document.getElementById('d-bank-list').innerHTML = banks.map(a => {
+    const owner = a.owner || 'Joint';
+    return `<div class="bank-row" onclick="setLogAccountFilter(${a.id})"><span>${escapeHtml(a.name)}<span class="acct-chip owner-${owner.toLowerCase()}">${escapeHtml(owner)}</span></span><span class="bank-amt">₹${fmt(Math.round(accountBalance(a)))}</span></div>`;
+  }).join('') + `<div class="bank-row total"><span>Bank total</span><span class="bank-amt">₹${fmt(Math.round(total))}</span></div>`;
+}
+
 function renderDash() {
+  renderBankCard();
   // Date range under the period chips, so the figures say what they cover.
   const rangeEl = document.getElementById('d-range');
   if (rangeEl) {
