@@ -2865,6 +2865,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
         <input type="file" id="recon-file" accept=".xls,.xlsx,.csv,.txt,.tsv" onchange="reconFromFile(this)" style="margin-top:8px">
         <textarea class="finput" id="recon-paste" rows="3" placeholder="…or paste the statement rows here" style="margin-top:8px"></textarea>
         <div class="recon-actions"><button class="dash-allbtn on" onclick="reconFromPaste()">Read statement</button><button class="dash-allbtn" onclick="reconClear()">Remove statement</button></div>
+        <div class="recon-actions"><input class="finput" id="recon-q" placeholder="Search the flagged lines" oninput="reconFilter()" style="flex:1"><button class="dash-allbtn" id="recon-sort" onclick="__reconAsc = !__reconAsc; renderRecon()">Newest first</button></div>
         <div id="recon-out"></div>
       </div>
     </div>
@@ -3186,7 +3187,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-19';
+const APP_VERSION = '2026-12-02-20';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -8230,6 +8231,31 @@ function reconcileAccount(id) {
     return best;
   };
   rows.forEach((r, ri) => { const i = nearest(r, (t, dd) => Math.abs(t.a - r.a) < 0.5 && dd <= 3); if (i >= 0) { usedApp.add(i); usedRow.add(ri); pairs.push([ri, i]); } });
+  // One log entry can stand for several bank lines (a salary paid in two parts, a
+  // bill net of a refund), and the reverse. Look for 2–3 lines on one side that
+  // add up to a single item on the other.
+  const sumHit = (vals, target) => {
+    const n = vals.length;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      if (Math.abs(vals[i] + vals[j] - target) < 0.5) return [i, j];
+      for (let k = j + 1; k < n; k++) if (Math.abs(vals[i] + vals[j] + vals[k] - target) < 0.5) return [i, j, k];
+    }
+    return null;
+  };
+  app.forEach((t, i) => {
+    if (usedApp.has(i)) return;
+    const c = rows.map((r, ri) => ({ r, ri })).filter(x => !usedRow.has(x.ri) && reconDays(x.r.d, t.d) <= 3)
+      .sort((x, y) => reconDays(x.r.d, t.d) - reconDays(y.r.d, t.d)).slice(0, 14);
+    const hit = sumHit(c.map(x => x.r.a), t.a);
+    if (hit) { usedApp.add(i); hit.forEach(h => usedRow.add(c[h].ri)); }
+  });
+  rows.forEach((r, ri) => {
+    if (usedRow.has(ri)) return;
+    const c = app.map((t, i) => ({ t, i })).filter(x => !usedApp.has(x.i) && reconDays(x.t.d, r.d) <= 3)
+      .sort((x, y) => reconDays(x.t.d, r.d) - reconDays(y.t.d, r.d)).slice(0, 14);
+    const hit = sumHit(c.map(x => x.t.a), r.a);
+    if (hit) { usedRow.add(ri); hit.forEach(h => usedApp.add(c[h].i)); }
+  });
   rows.forEach((r, ri) => {
     if (usedRow.has(ri)) return;
     const i = nearest(r, (t, dd) => Math.sign(t.a) === Math.sign(r.a) && dd <= 1);
@@ -8243,15 +8269,24 @@ function reconcileAccount(id) {
   const hasBal = first.b != null && last.b != null;
   const r0 = n => Math.round(n);
   return {
-    acct, from, to, dayBefore, hasBal, matched: pairs.length, total: rows.length, missing, extra, differs,
+    acct, from, to, dayBefore, hasBal, matched: usedRow.size - differs.length, total: rows.length, missing, extra, differs,
     bankClose: hasBal ? last.b : null, appClose: accountBalance(acct, to),
     diffClose: hasBal ? r0(accountBalance(acct, to) - last.b) : null,
     diffOpen:  hasBal ? r0(accountBalance(acct, dayBefore) - (first.b - first.a)) : null,
   };
 }
 
-function reconRow(cls, main, sub, amt, btn) {
-  return `<div class="recon-row ${cls}"><div class="rr-main">${escapeHtml(main)}<small>${escapeHtml(sub)}</small></div><span class="rr-amt">${amt}</span>${btn || ''}</div>`;
+// A bank narration is mostly reference numbers; show who it was with.
+function reconLabel(n) {
+  const p = String(n).split('-').map(x => x.trim());
+  if (/^UPI/i.test(n) && p[1]) return 'UPI · ' + p[1] + (p.length > 5 && !/^\d+$/.test(p[p.length - 1]) && p[p.length - 1] !== 'UPI' ? ' · ' + p[p.length - 1] : '');
+  if (/^NEFT CR/i.test(n) && p[2]) return 'NEFT in · ' + p[2];
+  return n.slice(0, 48);
+}
+let __reconAsc = false;
+
+function reconRow(cls, main, sub, amt, btn, q = '') {
+  return `<div class="recon-row ${cls}" data-q="${escapeHtml((main + ' ' + sub + ' ' + amt + ' ' + q).toLowerCase())}"><div class="rr-main">${escapeHtml(main)}<small>${escapeHtml(sub)}</small></div><span class="rr-amt">${amt}</span>${btn || ''}</div>`;
 }
 
 function renderRecon() {
@@ -8270,11 +8305,12 @@ function renderRecon() {
   const flags = R.missing.length + R.extra.length + R.differs.length;
   const signed = n => (n < 0 ? '−' : '+') + R2(n);
   __reconMissing = R.missing;
-  const miss = R.missing.map((r, i) => reconRow('red', r.n || 'Bank entry', fmtDate(r.d), signed(r.a),
-    `<button onclick="reconAdd(${i})">Add</button>`)).join('');
-  const dif = R.differs.map(x => reconRow('red', x.r.n || x.t.n, `${fmtDate(x.r.d)} · log has ${signed(x.t.a)}, bank has ${signed(x.r.a)}`, 'off by ' + R2(x.t.a - x.r.a),
+  const byDate = (x, y) => (__reconAsc ? 1 : -1) * ((x.d || x.r.d).localeCompare(y.d || y.r.d));
+  const miss = R.missing.map((r, i) => ({ r, i })).sort((x, y) => byDate(x.r, y.r)).map(({ r, i }) => reconRow('red', reconLabel(r.n) || 'Bank entry', fmtDate(r.d), signed(r.a),
+    `<button onclick="reconAdd(${i})">Add</button>`, r.n)).join('');
+  const dif = [...R.differs].sort((x, y) => byDate(x.r, y.r)).map(x => reconRow('red', reconLabel(x.r.n) || x.t.n, `${fmtDate(x.r.d)} · log has ${signed(x.t.a)}, bank has ${signed(x.r.a)}`, 'off by ' + R2(x.t.a - x.r.a),
     `<button onclick="reconEdit('${x.t.kind}',${x.t.id})">Fix</button>`)).join('');
-  const ext = R.extra.map(t => reconRow(t.dup ? 'red' : 'amber', t.n || t.kind, fmtDate(t.d) + (t.dup ? ' · same amount and date as another entry' : ''), signed(t.a),
+  const ext = [...R.extra].sort(byDate).map(t => reconRow(t.dup ? 'red' : 'amber', t.n || t.kind, fmtDate(t.d) + (t.dup ? ' · same amount and date as another entry' : ''), signed(t.a),
     `<button onclick="reconEdit('${t.kind}',${t.id})">Check</button>`)).join('');
   const sums = R.hasBal ? `<div class="recon-sum">
       <div class="ok">Bank statement<b>${'₹' + fmt(Math.round(R.bankClose))}</b></div>
@@ -8289,8 +8325,15 @@ function renderRecon() {
     + (R.differs.length ? `<div class="recon-h red">${R.differs.length} with a different amount</div><div class="recon-why">Same day and direction, but the amounts differ. Tap Fix and correct the entry to what the bank shows.</div>${dif}` : '')
     + (R.extra.length ? `<div class="recon-h amber">${R.extra.length} in the log, not on the statement</div><div class="recon-why">Logged against this account but the bank shows no matching line. Usual causes: it was paid by a credit card or another account, the wrong account or date was picked, or it was entered twice. Tap Check to correct or remove it.</div>${ext}` : '')
     + (flags ? '' : '<div class="recon-why">Every line agrees. Nothing to fix.</div>');
+  document.getElementById('recon-sort').textContent = __reconAsc ? 'Oldest first' : 'Newest first';
+  reconFilter();
   count.textContent = flags ? flags + ' to review' : 'matched';
   count.style.color = flags ? 'var(--red)' : 'var(--green)';
+}
+
+function reconFilter() {
+  const q = document.getElementById('recon-q').value.trim().toLowerCase().replace(/,/g, '');
+  document.querySelectorAll('#recon-out .recon-row').forEach(r => { r.style.display = !q || r.dataset.q.replace(/,/g, '').includes(q) ? '' : 'none'; });
 }
 
 function reconStore(file, rows) {
