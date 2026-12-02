@@ -2081,7 +2081,6 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 #d-bank-card .settle-since, #d-settle .settle-since { margin-top: 4px; }
 .recon-body { padding: 12px 14px 14px; }
 .recon-note { font-size: 12px; color: var(--ink3); margin-bottom: 10px; line-height: 1.45; }
-.recon-actions { display: flex; gap: 8px; margin-top: 10px; }
 .recon-sum { display: flex; gap: 6px; margin: 14px 0 6px; text-align: center; }
 .recon-sum > div { flex: 1; padding: 9px 4px; border-radius: 12px; background: var(--bg2); }
 .recon-sum b { display: block; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 3px; }
@@ -2102,13 +2101,17 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .recon-select { width: 100%; appearance: none; -webkit-appearance: none; font: inherit; font-size: 15px; text-align: left; color: var(--ink); padding: 13px 42px 13px 14px; border: none; border-radius: 12px; background: var(--bg2) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23c4d2c9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") no-repeat right 16px center; box-shadow: inset 0 0 0 1px var(--border2); }
 .recon-upload { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 10px; padding: 13px; border-radius: 12px; background: var(--grad-gold); color: var(--grad-gold-ink); font-size: 14px; font-weight: 600; cursor: pointer; }
 .recon-hint { font-size: 11.5px; color: var(--ink3); margin: 6px 2px 0; }
-.recon-paste { margin-top: 12px; }
-.recon-paste summary { font-size: 12.5px; color: var(--ink2); cursor: pointer; padding: 4px 2px; }
-.recon-paste .dash-allbtn { margin-top: 8px; }
-.recon-ta { width: 100%; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg2); border: none; border-radius: 12px; padding: 11px 14px; box-shadow: inset 0 0 0 1px var(--border2); margin-top: 8px; }
-.recon-ta::placeholder { color: var(--ink3); }
 .recon-info { font-size: 12px; color: var(--ink3); line-height: 1.45; margin-top: 14px; }
 .recon-info:empty { display: none; }
+.recon-select.loaded { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23c4d2c9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") no-repeat right 16px center, linear-gradient(160deg, color-mix(in srgb, var(--green) 32%, var(--bg2)), var(--bg2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 50%, transparent); }
+.recon-ico { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; color: var(--ink2); margin-right: 8px; }
+.log-search-clear .recon-ico { margin: 0; }
+.recon-tl-h { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink3); margin-bottom: 6px; }
+.recon-tl { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 10px; margin-top: 5px; border-radius: 12px; font-size: 13px; color: var(--ink); background: var(--bg2); box-shadow: inset 3px 0 0 var(--green); }
+.recon-tl small { display: block; color: var(--ink3); font-size: 11px; }
+.recon-tl.gap { box-shadow: inset 3px 0 0 var(--amber); } .recon-tl.gap b { color: var(--amber); font-weight: 500; }
+.recon-dis { margin-top: 14px; } .recon-dis summary { font-size: 12.5px; color: var(--ink2); cursor: pointer; padding: 4px 2px; }
+.recon-actions2 { margin-top: 10px; font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -2882,14 +2885,18 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
           <span id="recon-upload-txt">Upload statement</span>
           <input type="file" id="recon-file" accept=".xls,.xlsx,.csv,.txt,.tsv" onchange="reconFromFile(this)" hidden>
         </label>
-        <div class="recon-hint">Excel or CSV downloaded from net banking</div>
-        <details class="recon-paste">
-          <summary>Paste rows instead</summary>
-          <textarea class="recon-ta" id="recon-paste" rows="4" placeholder="Paste the statement rows, header line included"></textarea>
-          <button class="dash-allbtn on" onclick="reconFromPaste()">Read pasted rows</button>
-        </details>
+        <div class="recon-hint">Excel or CSV from net banking. Each upload is added to the ones before it.</div>
         <div class="recon-info" id="recon-info"></div>
-        <div class="recon-actions" id="recon-tools" style="display:none"><input class="recon-ta" id="recon-q" placeholder="Search the flagged lines" oninput="reconFilter()" style="flex:1"><button class="dash-allbtn" id="recon-sort" onclick="__reconAsc = !__reconAsc; renderRecon()">Newest first</button></div>
+        <div class="log-controls" id="recon-tools" style="display:none;margin-top:12px">
+          <div class="log-search-wrap">
+            <svg class="recon-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="recon-q" class="log-search-input" type="search" placeholder="Search flagged lines" oninput="reconFilter()">
+            <button class="log-search-clear" id="recon-q-x" onclick="reconClearSearch()" style="display:none" aria-label="Clear search"><svg class="recon-ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <button class="log-ctrl" id="recon-sort" onclick="__reconAsc = !__reconAsc; renderRecon()" aria-label="Sort order">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="recon-sort-txt">Newest</span>
+          </button>
+        </div>
         <div id="recon-out"></div>
       </div>
     </div>
@@ -3211,7 +3218,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-22';
+const APP_VERSION = '2026-12-02-23';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -3737,7 +3744,7 @@ async function syncNow() {
   if (stmtRows && Array.isArray(stmtRows) && flushed) {
     S.recon = {};
     stmtRows.forEach(r => { const pl = Array.isArray(r.payload) ? { rows: r.payload, ok: [] } : (r.payload || {});
-      S.recon[Number(r.account)] = { file: r.file_name || '', rows: pl.rows || [], ok: pl.ok || [], at: r.uploaded_at || '', by: r.uploaded_by || '' }; });
+      S.recon[Number(r.account)] = { file: r.file_name || '', rows: pl.rows || [], ok: pl.ok || [], periods: pl.periods || [], at: r.uploaded_at || '', by: r.uploaded_by || '' }; });
   }
   // Shared config lists (categories / types / frequencies / income sources).
   if (cfgRows && Array.isArray(cfgRows) && cfgRows[0]) {
@@ -8180,7 +8187,7 @@ function renderDash() {
 const RECON_DAY = 86400000;
 const reconDays = (a, b) => Math.abs(new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / RECON_DAY;
 const reconYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-let __reconMissing = [], __reconAcct = null, __reconKeys = [];
+let __reconMissing = [], __reconAcct = null, __reconKeys = [], __reconDisOpen = false;
 
 function reconSplit(line, sep) {
   const out = []; let cur = '', q = false;
@@ -8296,16 +8303,17 @@ function reconcileAccount(id) {
   // balance is kept so the difference at the top can still be explained.
   const ok = new Set(st.ok || []);
   let acc = 0, dismissed = 0;
-  const keep = (arr, key, contrib) => arr.filter(x => { if (ok.has(key(x))) { acc += contrib(x); dismissed++; return false; } return true; });
-  const missingK = keep(missing, reconKeyMiss, r => -r.a);
-  const extraK = keep(extra, reconKeyExtra, t => t.a);
-  const differsK = keep(differs, x => 'd|' + reconKeyMiss(x.r) + '|' + x.t.kind + '|' + x.t.id, x => x.t.a - x.r.a);
+  const dismissedItems = [];
+  const keep = (arr, key, contrib, desc) => arr.filter(x => { const k = key(x); if (ok.has(k)) { acc += contrib(x); dismissed++; dismissedItems.push({ key: k, ...desc(x) }); return false; } return true; });
+  const missingK = keep(missing, reconKeyMiss, r => -r.a, r => ({ n: reconLabel(r.n), d: r.d, a: r.a }));
+  const extraK = keep(extra, reconKeyExtra, t => t.a, t => ({ n: t.n || t.kind, d: t.d, a: t.a }));
+  const differsK = keep(differs, x => 'd|' + reconKeyMiss(x.r) + '|' + x.t.kind + '|' + x.t.id, x => x.t.a - x.r.a, x => ({ n: reconLabel(x.r.n), d: x.r.d, a: x.r.a }));
   const first = rows[0], last = rows[rows.length - 1];
   const dayBefore = reconYmd(new Date(new Date(from + 'T00:00:00').getTime() - RECON_DAY));
   const hasBal = first.b != null && last.b != null;
   const r0 = n => Math.round(n);
   return {
-    acct, from, to, dayBefore, hasBal, matched: usedRow.size - differs.length, total: rows.length, missing: missingK, extra: extraK, differs: differsK, acc: Math.round(acc), dismissed,
+    acct, from, to, dayBefore, hasBal, matched: usedRow.size - differs.length, total: rows.length, missing: missingK, extra: extraK, differs: differsK, acc: Math.round(acc), dismissed, dismissedItems,
     bankClose: hasBal ? last.b : null, appClose: accountBalance(acct, to),
     diffClose: hasBal ? r0(accountBalance(acct, to) - last.b) : null,
     diffOpen:  hasBal ? r0(accountBalance(acct, dayBefore) - (first.b - first.a)) : null,
@@ -8325,6 +8333,30 @@ function reconRow(cls, main, sub, amt, btn, q = '') {
   return `<div class="recon-row ${cls}" data-q="${escapeHtml((main + ' ' + sub + ' ' + amt + ' ' + q).toLowerCase())}"><div class="rr-main">${escapeHtml(main)}<small>${escapeHtml(sub)}</small></div><span class="rr-amt">${amt}</span><span class="rr-btns">${btn || ''}</span></div>`;
 }
 
+// Which dates the uploaded statements cover, where there are gaps, and what is still to add.
+function reconTimeline(st) {
+  const day = (d, n) => reconYmd(new Date(new Date(d + 'T00:00:00').getTime() + n * RECON_DAY));
+  const per = [...(st.periods || [])].sort((a, b) => a.from.localeCompare(b.from));
+  if (!per.length) return '';
+  const blocks = [];
+  per.forEach(p => {
+    const cur = blocks[blocks.length - 1];
+    if (cur && p.from <= day(cur.to, 1)) { if (p.to > cur.to) cur.to = p.to; cur.n++; cur.at = p.at > cur.at ? p.at : cur.at; }
+    else blocks.push({ from: p.from, to: p.to, n: 1, at: p.at });
+  });
+  const today = reconYmd(new Date());
+  let html = '<div class="recon-tl-h">Statements added</div>';
+  blocks.forEach((b, i) => {
+    if (i) html += `<div class="recon-tl gap"><span><b>Not covered</b><small>Upload this stretch to close the gap</small></span><span>${fmtDate(day(blocks[i - 1].to, 1))} – ${fmtDate(day(b.from, -1))}</span></div>`;
+    html += `<div class="recon-tl"><span>${fmtDate(b.from)} – ${fmtDate(b.to)}<small>${b.n} upload${b.n > 1 ? 's' : ''} · last added ${fmtDate((b.at || '').slice(0, 10))}</small></span><span style="color:var(--green)">Checked</span></div>`;
+  });
+  const end = blocks[blocks.length - 1].to;
+  html += end < today
+    ? `<div class="recon-tl gap"><span><b>Still to add</b><small>Next statement: from ${fmtDate(day(end, 1))}</small></span><span>${fmtDate(day(end, 1))} – today</span></div>`
+    : '<div class="recon-tl"><span>Up to date<small>Nothing pending</small></span><span style="color:var(--green)">✓</span></div>';
+  return html + `<div style="margin-top:8px"><span class="recon-link" onclick="reconClear()">Remove all statements</span></div>`;
+}
+
 function renderRecon() {
   const sel = document.getElementById('recon-acct');
   if (!sel) return;
@@ -8337,7 +8369,8 @@ function renderRecon() {
   const id = Number(sel.value); __reconAcct = id; __reconMissing = [];
   const R = reconcileAccount(id);
   const info = document.getElementById('recon-info'), tools = document.getElementById('recon-tools');
-  document.getElementById('recon-upload-txt').textContent = S.recon[id] ? 'Replace statement' : 'Upload statement';
+  document.getElementById('recon-upload-txt').textContent = S.recon[id] ? 'Add another statement' : 'Upload statement';
+  sel.classList.toggle('loaded', !!S.recon[id]);
   tools.style.display = R ? 'flex' : 'none';
   if (!R) { out.innerHTML = ''; info.innerHTML = ''; count.textContent = banks.length ? 'no statement yet' : 'no bank accounts'; return; }
   const st = S.recon[id], R2 = n => '₹' + fmt(Math.round(Math.abs(n)));
@@ -8361,22 +8394,28 @@ function renderRecon() {
       <div class="recon-why">As on ${fmtDate(R.to)}. A positive difference means the app shows more than the bank.${R.acc ? ` ${R2(R.acc)} of the gap is from the ${R.dismissed} line${R.dismissed > 1 ? 's' : ''} you dismissed, so it isn't counted.` : ''}</div>`
     : `<div class="recon-why">This statement has no balance column, so only the lines can be matched.</div>`;
   const openNote = R.diffOpen ? `<div class="recon-h red">Off before this statement</div><div class="recon-why">On ${fmtDate(R.dayBefore)} the app was already ${R2(R.diffOpen)} ${R.diffOpen > 0 ? 'higher' : 'lower'} than the bank. That comes from entries dated before ${fmtDate(R.from)} or from this account's opening balance, so this statement can't show which. Upload an earlier statement to find it, or correct the opening balance by ${R2(R.diffOpen)} in Accounts.</div>` : '';
-  info.innerHTML = `${escapeHtml(st.file || 'Pasted statement')} · ${fmtDate(R.from)} – ${fmtDate(R.to)} · ${R.total} lines · read ${fmtDate(st.at.slice(0, 10))} · <span class="recon-link" onclick="reconClear()">Remove</span>`;
+  info.innerHTML = reconTimeline(st);
   out.innerHTML = sums + openNote
     + `<div class="recon-h green">${R.matched} of ${R.total} lines matched</div>`
     + (R.missing.length ? `<div class="recon-h red">${R.missing.length} on the statement, missing from the log</div><div class="recon-why">The bank moved this money but the log has nothing for it. Tap Add to enter it. If it is logged against a different account, open that entry and change its account instead.</div>${miss}` : '')
     + (R.differs.length ? `<div class="recon-h red">${R.differs.length} with a different amount</div><div class="recon-why">Same day and direction, but the amounts differ. Tap Fix and correct the entry to what the bank shows.</div>${dif}` : '')
     + (R.extra.length ? `<div class="recon-h amber">${R.extra.length} in the log, not on the statement</div><div class="recon-why">Logged against this account but the bank shows no matching line. Usual causes: it was paid by a credit card or another account, the wrong account or date was picked, or it was entered twice. Tap Check to correct or remove it.</div>${ext}` : '')
     + (flags ? '' : '<div class="recon-why">Every line agrees. Nothing to fix.</div>')
-    + (R.dismissed ? `<div class="recon-why" style="margin-top:14px">${R.dismissed} dismissed · <span class="recon-link" onclick="reconRestore()">Show them again</span></div>` : '');
-  document.getElementById('recon-sort').textContent = __reconAsc ? 'Oldest first' : 'Newest first';
+    + (R.dismissed ? `<details class="recon-dis" ${__reconDisOpen ? 'open' : ''} ontoggle="__reconDisOpen = this.open"><summary>${R.dismissed} dismissed</summary>${R.dismissedItems.map(x => { keys.push(x.key); return reconRow('', x.n, fmtDate(x.d), signed(x.a), `<button class="sec" onclick="reconRestore(${keys.length - 1})">Restore</button>`); }).join('')}<div class="recon-actions2"><span class="recon-link" onclick="reconRestoreAll()">Restore all</span></div></details>` : '');
+  document.getElementById('recon-sort-txt').textContent = __reconAsc ? 'Oldest' : 'Newest';
   reconFilter();
   count.textContent = flags ? flags + ' to review' : 'matched';
   count.style.color = flags ? 'var(--red)' : 'var(--green)';
 }
 
+function reconClearSearch() {
+  document.getElementById('recon-q').value = '';
+  reconFilter();
+}
+
 function reconFilter() {
   const q = document.getElementById('recon-q').value.trim().toLowerCase().replace(/,/g, '');
+  document.getElementById('recon-q-x').style.display = q ? '' : 'none';
   document.querySelectorAll('#recon-out .recon-row').forEach(r => { r.style.display = !q || r.dataset.q.replace(/,/g, '').includes(q) ? '' : 'none'; });
 }
 
@@ -8384,7 +8423,7 @@ function reconFilter() {
 function reconPersist(id) {
   const st = S.recon[id];
   queueOp('bank_statements', 'DELETE', id);
-  queueOp('bank_statements', 'POST', id, { account: id, file_name: st.file, uploaded_by: st.by, uploaded_at: st.at, payload: { rows: st.rows, ok: st.ok || [] } });
+  queueOp('bank_statements', 'POST', id, { account: id, file_name: st.file, uploaded_by: st.by, uploaded_at: st.at, payload: { rows: st.rows, ok: st.ok || [], periods: st.periods || [] } });
   saveLocal();
   pushChanges();
 }
@@ -8392,7 +8431,16 @@ function reconPersist(id) {
 function reconStore(file, rows) {
   const id = Number(document.getElementById('recon-acct').value);
   if (!id) return toast('Pick the bank account first', 'err');
-  S.recon[id] = { file, rows, at: new Date().toISOString(), by: currentUser, ok: (S.recon[id] || {}).ok || [] };
+  // Each upload is added to the account's earlier ones: lines already held are
+  // skipped, and the date range it covers is recorded for the timeline.
+  const prev = S.recon[id] || {};
+  const seen = new Set((prev.rows || []).map(r => r.join('|')));
+  const merged = [...(prev.rows || [])];
+  rows.forEach(r => { const k = r.join('|'); if (!seen.has(k)) { seen.add(k); merged.push(r); } });
+  merged.sort((a, b) => a[0].localeCompare(b[0]));
+  const periods = [...(prev.periods || (prev.rows ? [{ from: prev.rows[0][0], to: prev.rows[prev.rows.length - 1][0], file: prev.file, at: prev.at }] : [])),
+    { from: rows[0][0], to: rows[rows.length - 1][0], file, at: new Date().toISOString() }];
+  S.recon[id] = { file, rows: merged, periods, at: new Date().toISOString(), by: currentUser, ok: prev.ok || [] };
   reconPersist(id);
   renderRecon();
 }
@@ -8405,7 +8453,15 @@ function reconDismiss(n) {
   renderRecon();
 }
 
-function reconRestore() {
+function reconRestore(n) {
+  const st = S.recon[__reconAcct], k = __reconKeys[n];
+  if (!st || k == null) return;
+  st.ok = (st.ok || []).filter(x => x !== k);
+  reconPersist(__reconAcct);
+  renderRecon();
+}
+
+function reconRestoreAll() {
   const st = S.recon[__reconAcct];
   if (!st) return;
   st.ok = [];
@@ -8452,16 +8508,9 @@ function reconFromFile(inp) {
   rd.readAsText(f);
 }
 
-function reconFromPaste() {
-  const box = document.getElementById('recon-paste');
-  if (!box.value.trim()) return toast('Paste the statement rows first', 'err');
-  reconRead(box.value, '');
-  box.value = '';
-}
-
 function reconClear() {
   const id = Number(document.getElementById('recon-acct').value);
-  if (!S.recon[id]) return;
+  if (!S.recon[id] || !confirm('Remove every statement added for this account, and the lines you dismissed?')) return;
   delete S.recon[id];
   queueOp('bank_statements', 'DELETE', id);
   saveLocal();
