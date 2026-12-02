@@ -31,8 +31,7 @@ Every delete moves the record into the Recently Deleted bin (`S.trash`, synced v
 a new record type, give it the same treatment via `trashRecord()` / `restoreFromTrash()`.
 
 ## Pickers show every option — no scrolling to find one
-Long lists (category, income source, accounts) open as a tile grid inside the searchable
-picker: the six you use most, learned from the log via `pickerFrequentValues()`, then the rest.
+Long lists open as a tile grid inside the searchable picker. Category and income source show the six you use most (`pickerFrequentValues()`) first, then the rest. Accounts never do: they are always grouped by type (Bank, Cash, Credit Card, …) and ordered by owner then name, identical for everyone, so each account stays in the same place.
 Short lists (type, frequency) are chip rows in the form itself and open nothing at all. In both
 cases the `<select>` stays in the DOM as the single source of truth — the tiles and chips write
 to it and dispatch `change`, so every existing handler, the SMS prefill and the edit modal keep

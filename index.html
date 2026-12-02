@@ -3218,7 +3218,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-23';
+const APP_VERSION = '2026-12-02-24';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -4160,8 +4160,9 @@ const OWNER_TINTS  = { Edwin: 'transparent', Divya: 'transparent', AJ: 'transpar
 
 // Builds account <option>s grouped into <optgroup>s by type. The native
 // picker (incl. iOS) renders each group label as a bold section header.
-// Account picker: grouped by category (type). Within each category the
-// logged-in person's own accounts are listed first, then alphabetical.
+// Account picker: grouped by category (type) in a fixed order, and within each
+// category by owner (Edwin, Divya, AJ, Joint) then name — the same for everyone,
+// every time, with no "most used" row, so each account is always in the same place.
 // An archived account is not offered for new entries, but an entry recorded
 // against one keeps it: archiving is about tidying the list you pick from, not
 // about rewriting what already happened. So when the current value is an
@@ -4181,7 +4182,8 @@ function accountOptionsHTML(placeholder, currentVal) {
     ...ACCOUNT_TYPE_ORDER.filter(t => groups[t]),
     ...Object.keys(groups).filter(t => !ACCOUNT_TYPE_ORDER.includes(t)).sort(),
   ];
-  const rank = a => ((a.owner || 'Joint') === currentUser ? 0 : 1);
+  const OWNER_ORDER = ['Edwin', 'Divya', 'AJ', 'Joint'];
+  const rank = a => { const i = OWNER_ORDER.indexOf(a.owner || 'Joint'); return i < 0 ? OWNER_ORDER.length : i; };
   const body = types.map(t => {
     const sorted = [...groups[t]].sort((a,b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
     return `<optgroup label="${escapeHtml(ACCOUNT_GROUP_LABELS[t] || t)}">` + sorted.map(optEl).join('') + `</optgroup>`;
@@ -9559,13 +9561,6 @@ function pickerFrequentValues(sel, n = 6) {
   let counts = null;
   if (['f-cat','edit-cat'].includes(sel.id)) counts = tally(S.entries, 'category');
   else if (['i-source','edit-source'].includes(sel.id))          counts = tally(S.income, 'source');
-  else if (['f-account','i-account','t-from','t-to','edit-account','edit-from','edit-to'].includes(sel.id)) {
-    counts = tally(S.entries, 'account');
-    [[S.income,'account'], [S.transfers,'fromAccount'], [S.transfers,'toAccount']].forEach(([list, key]) => {
-      const t = tally(list, key);
-      Object.keys(t).forEach(k => { counts[k] = (counts[k] || 0) + t[k]; });
-    });
-  }
   if (!counts) return [];
   const live = new Set([...sel.options].map(o => o.value).filter(Boolean));
   return Object.entries(counts)
