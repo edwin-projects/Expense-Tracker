@@ -2860,9 +2860,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
         <span class="cfg-chevron">▾</span>
       </div>
       <div class="recon-body">
-        <div class="recon-note">Upload the bank's statement (CSV) for one account. Every line is checked against what the log holds for that account, and each mismatch is flagged with how to fix it.</div>
+        <div class="recon-note">Upload the bank's statement (Excel or CSV) for one account. Every line is checked against what the log holds for that account, and each mismatch is flagged with how to fix it.</div>
         <select class="finput" id="recon-acct" onchange="renderRecon()"></select>
-        <input type="file" id="recon-file" accept=".csv,.txt,.tsv" onchange="reconFromFile(this)" style="margin-top:8px">
+        <input type="file" id="recon-file" accept=".xls,.xlsx,.csv,.txt,.tsv" onchange="reconFromFile(this)" style="margin-top:8px">
         <textarea class="finput" id="recon-paste" rows="3" placeholder="…or paste the statement rows here" style="margin-top:8px"></textarea>
         <div class="recon-actions"><button class="dash-allbtn on" onclick="reconFromPaste()">Read statement</button><button class="dash-allbtn" onclick="reconClear()">Remove statement</button></div>
         <div id="recon-out"></div>
@@ -3186,7 +3186,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-18';
+const APP_VERSION = '2026-12-02-19';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -8311,11 +8311,35 @@ function reconRead(text, file) {
   toast('Statement read: ' + p.rows.length + ' lines', 'ok');
 }
 
+// Excel statements (the bank's own .xls) are read with SheetJS, fetched only when
+// one is chosen (~0.9 MB, once) so nothing extra loads for anyone else.
+function reconSheetJs() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((ok, no) => {
+    const el = document.createElement('script');
+    el.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    el.onload = () => ok(window.XLSX);
+    el.onerror = () => no(new Error('Could not load the Excel reader — check your connection, or save the statement as CSV.'));
+    document.head.appendChild(el);
+  });
+}
+
 function reconFromFile(inp) {
   const f = inp.files && inp.files[0];
   if (!f) return;
+  const done = () => { inp.value = ''; };
+  if (/\.xlsx?$/i.test(f.name)) {
+    f.arrayBuffer()
+      .then(buf => reconSheetJs().then(X => {
+        const wb = X.read(buf, { type: 'array' });
+        reconRead(X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]], { blankrows: false }), f.name);
+      }))
+      .catch(e => toast(e.message || "Couldn't read that file", 'err'))
+      .finally(done);
+    return;
+  }
   const rd = new FileReader();
-  rd.onload = () => { reconRead(String(rd.result), f.name); inp.value = ''; };
+  rd.onload = () => { reconRead(String(rd.result), f.name); done(); };
   rd.readAsText(f);
 }
 
