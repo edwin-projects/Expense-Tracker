@@ -2374,16 +2374,6 @@ body { transition: background 0.25s ease; }
 
   <!-- DASHBOARD PAGE -->
   <div id="page-dash" class="page active">
-    <div class="settle-card" id="d-settle" onclick="toggleSettle()" style="display:none">
-      <div class="settle-lbl">Settle Up</div>
-      <div class="settle-head">
-        <div class="settle-who" id="d-settle-who"></div>
-        <div class="settle-amt" id="d-settle-amt">₹0</div>
-      </div>
-      <div class="settle-since" id="d-settle-since"></div>
-      <div class="settle-detail" id="d-settle-detail"></div>
-    </div>
-
     <div class="period-row">
       <div class="period-btn" data-period="today" onclick="setPeriod('today',this)">Today</div>
       <div class="period-btn" data-period="yesterday" onclick="setPeriod('yesterday',this)">Yesterday</div>
@@ -2400,6 +2390,16 @@ body { transition: background 0.25s ease; }
     <div class="dash-allrow">
       <div class="dash-range" id="d-range"></div>
       <button class="dash-allbtn" id="dash-all-btn" onclick="toggleAllDashCards()">Expand all</button>
+    </div>
+
+    <div class="settle-card" id="d-settle" onclick="toggleSettle()" style="display:none">
+      <div class="settle-lbl">Settle Up</div>
+      <div class="settle-head">
+        <div class="settle-who" id="d-settle-who"></div>
+        <div class="settle-amt" id="d-settle-amt">₹0</div>
+      </div>
+      <div class="settle-since" id="d-settle-since"></div>
+      <div class="settle-detail" id="d-settle-detail"></div>
     </div>
 
     <div class="sec-label">Cash Flow</div>
@@ -3113,7 +3113,7 @@ body { transition: background 0.25s ease; }
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-03';
+const APP_VERSION = '2026-12-02-04';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
