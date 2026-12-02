@@ -117,3 +117,11 @@ figure in the element the selector list already covers rather than inventing a m
 - **Icons are line icons.** Inline SVG at 1.6px stroke, `currentColor`. No emoji in the UI —
   they render as another vendor's artwork and undo everything above.
 - The ₹ symbol and all numeric values follow the same standard sans-serif styling.
+
+## Release hygiene — every change
+- **Reuse first.** Search `index.html` for an existing helper, style or query before adding one; one rule lives in one place.
+- **Smallest change** that solves the stated problem. Say what it costs before adding anything that loads more data, files or libraries.
+- **One release = one reversible change**, one commit, one-line message (the git log is the version log). No code added but not called, no flags left off, no commented-out blocks, no debug output.
+- **Before it ships:** (1) search every name you added or touched and confirm it is used — delete dead functions, variables, CSS and markup; (2) `node --check` the extracted script (there is no test suite yet, so say so); (3) open the page in the pre-installed Chromium at phone width with sample data, read the rows and totals, and confirm zero console errors and failed requests (a `file://` version.json fetch error is expected); (4) bump `APP_VERSION` and `version.json`.
+- **Every 10th release is a cleanup:** no features — remove unused code, merge duplicates, re-scan.
+- **Finish by reporting:** what changed, checks run, what the scan removed, what was seen on screen, and what was not verified.

@@ -1303,40 +1303,6 @@ select.finput option { background: white; color: var(--ink); }
 .mini-delta.pos { color: var(--green); }
 .mini-delta.neg { color: var(--red); }
 .mini-delta:empty { display: none; }
-.spend-bar {
-  width: 100%; height: var(--bar-h); flex: 1 1 auto;
-  background: var(--divider); border-radius: var(--bar-r);
-  position: relative; overflow: visible;
-}
-.spend-fill {
-  position: absolute; left: 0; top: 0; height: 100%;
-  border-radius: var(--bar-r); overflow: hidden;
-  transition: width .3s ease, left .3s ease;
-  display: flex; align-items: center; justify-content: center;
-  /* The percentages live in the rows beneath — the bar is a proportion,
-     not a label. */
-  font-size: 0; color: transparent;
-  font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-.sb-label {
-  position: absolute; top: 0; left: 0; width: 172px; height: 24px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
-  white-space: nowrap; pointer-events: none;
-}
-.sb-label-bg { color: var(--ink2); }
-.sb-label-fg { color: #fff; }
-.spend-wrap { display: flex; align-items: center; gap: 4px; margin: 14px 0 0; }
-/* Dashed 100% goalposts + the dark-red overflow segment beyond them */
-/* Neon 100% goalpost — sits within the bar at the overflow junction */
-.spend-bracket {
-  position: absolute; right: 0; top: 5px; bottom: 5px; width: 2px;
-  background: repeating-linear-gradient(to bottom, #e6ff00 0 3px, transparent 3px 6px);
-  display: none;
-}
-.spend-bar.over .spend-bracket { display: block; }
-.spend-overflow { height: var(--bar-h); flex-shrink: 0; background: var(--red); border-radius: 0 var(--bar-r) var(--bar-r) 0; display: none; }
-
 /* Spend split by type ("Where it goes") */
 .typesplit-bar { display: flex; height: var(--bar-h); border-radius: var(--bar-r); overflow: hidden; background: var(--divider); width: 100%; margin: 16px auto 0; }
 .typesplit-bar > div { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 0; overflow: hidden; }
@@ -2064,7 +2030,6 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .dash-allrow { margin: 4px 0 6px; }
 .settle-card { padding: 8px 12px 8px; margin: 3px 0 5px; }
 .settle-head { margin-top: 4px; }
-.bank-card { margin-bottom: 5px; }
 .bank-head { font-size: 9.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink3); font-weight: 600; padding: 8px 0 4px; }
 .bank-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--divider); font-size: 13.5px; cursor: pointer; }
 .bank-row .bank-amt { font-variant-numeric: tabular-nums; font-weight: 500; }
@@ -2096,10 +2061,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .pin-key:active { background: #24402f; }
 .pin-key.del { color: var(--ink2); }
 .faceid-btn { background: linear-gradient(180deg, rgba(240,220,156,.16), rgba(194,160,80,.10)); border-color: var(--amber-border); color: var(--amber-light); }
-.spend-wrap, #d-typesplit-bar, #d-spend-over { display: none !important; }
-.donut-box { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 0 10px; }
-.donut-title { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink2); }
-.donut-sub { font-size: 12px; color: var(--ink3); margin: 3px 0 9px; font-variant-numeric: tabular-nums; }
+.split-box { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 0 10px; }
+.split-title { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink2); }
+.split-sub { font-size: 12px; color: var(--ink3); margin: 3px 0 9px; font-variant-numeric: tabular-nums; }
 .lbar { display: flex; width: 100%; height: 28px; border-radius: 9px; overflow: hidden; gap: 2px; margin: 0 0 8px; }
 .lbar div { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #14120a; font-variant-numeric: tabular-nums; }
 /* A little more air than Snug, well short of Roomy. */
@@ -2533,20 +2497,10 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
           </div>
         </div>
         <div class="stat-body">
-          <div class="donut-box" id="d-donut-inc" style="display:none"></div>
-          <div class="spend-wrap" id="d-spend-wrap" style="display:none">
-            <div class="spend-bar" id="d-spend-bar">
-              <div class="spend-fill" id="d-spend-fill"></div>
-              <div class="spend-fill" id="d-spend-fill-inv" style="display:none;background:var(--amber);border-radius:0;left:0;width:0"></div>
-              <div class="spend-fill" id="d-spend-fill-sav" style="display:none;background:var(--green);border-radius:0;left:0;width:0"></div>
-              <div class="spend-bracket"></div>
-            </div>
-            <div class="spend-overflow" id="d-spend-over"></div>
-          </div>
+          <div class="split-box" id="d-split-inc" style="display:none"></div>
           <div class="cf-breakdown wide" id="d-cf-breakdown" style="display:none"></div>
           <div id="d-typesplit" style="display:none;margin-top:16px">
-            <div class="donut-box" id="d-donut-type"></div>
-            <div class="typesplit-bar" id="d-typesplit-bar"></div>
+            <div class="split-box" id="d-split-type"></div>
             <div class="typesplit-legend" id="d-typesplit-legend"></div>
           </div>
           <div class="fcard mc-card" id="d-mchart" style="margin-top:14px"></div>
@@ -3200,7 +3154,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-16';
+const APP_VERSION = '2026-12-02-17';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -7516,13 +7470,13 @@ function renderTypeBreakdown(boxId, barId, legendId, accts, total, expandedType,
 // Bank balance tile: every live Bank account and what it holds today, with cash in hand
 // noted beside the total. Tapping an account opens its transactions in the Log.
 // A labelled bar with its title and a one-line "of what" under it. Segments are {color, amt}.
-function donutBox(title, sub, segs) {
+function splitBar(title, sub, segs) {
   const tot = segs.reduce((t, x) => t + x.amt, 0) || 1;
   const cells = segs.map(x => {
     const pc = x.amt / tot * 100;
     return `<div style="width:${pc}%;background:${x.color}">${pc >= 12 ? Math.round(pc) + '%' : ''}</div>`;
   }).join('');
-  return `<div class="donut-title">${title}</div><div class="donut-sub">${sub}</div><div class="lbar">${cells}</div>`;
+  return `<div class="split-title">${title}</div><div class="split-sub">${sub}</div><div class="lbar">${cells}</div>`;
 }
 
 function renderBankCard() {
@@ -7633,23 +7587,7 @@ function renderDash() {
   netEl.textContent = (net >= 0 ? '+₹' : '−₹') + fmt(Math.round(Math.abs(net)));
   netEl.style.color = net >= 0 ? 'var(--green)' : 'var(--red)';
   const netSub = document.getElementById('d-cf-net-sub');
-  const spendWrap = document.getElementById('d-spend-wrap');
-  const spendBar = document.getElementById('d-spend-bar');
-  const spendFill = document.getElementById('d-spend-fill');
-  const spendOver = document.getElementById('d-spend-over');
-  const invFill = document.getElementById('d-spend-fill-inv');
-  const savFill = document.getElementById('d-spend-fill-sav');
   const breakdown = document.getElementById('d-cf-breakdown');
-  // Position a bar segment and put its own % inside (hidden if too narrow).
-  const setSeg = (el, pct, leftPct, bg, radius) => {
-    if (pct <= 0) { el.style.display = 'none'; return; }
-    el.style.display = '';
-    el.style.left = leftPct + '%';
-    el.style.width = pct + '%';
-    el.style.background = bg;
-    el.style.borderRadius = radius;
-    el.textContent = pct >= 12 ? pct + '%' : '';
-  };
   if (realIncome > 0) {
     // Percentages run against real income (gross minus reimbursements), so
     // the bar reflects 'of every real rupee earned, how was it deployed'.
@@ -7658,43 +7596,6 @@ function renderDash() {
     const spendPct = Math.round(realExpense / realIncome * 100);
     const invPct   = Math.round(invTotal    / realIncome * 100);
     const over = spendPct > 100;
-    spendWrap.style.display = 'flex';
-    spendBar.classList.toggle('over', over);
-    if (over) {
-      // Spent overflowed income — fill the whole bar in dark red, extend a
-      // small overflow segment past the dashed 100% marker, and hide the
-      // invested/savings segments (no room).
-      setSeg(spendFill, 100, 0, 'var(--red)', '12px 0 0 12px');
-      spendFill.textContent = spendPct + '%';
-      spendOver.style.display = 'block';
-      spendOver.style.width = Math.min((spendPct - 100) / 100 * 172, 60) + 'px';
-      invFill.style.display = 'none';
-      savFill.style.display = 'none';
-    } else {
-      spendOver.style.display = 'none';
-      const shownInv = Math.max(0, Math.min(invPct, 100 - spendPct));
-      const shownSav = Math.max(0, 100 - spendPct - shownInv);
-      // Sort the visible segments by % descending so the biggest sits on
-      // the left — same rule the rest of the Summary follows.
-      const segs = [
-        { el: spendFill, pct: spendPct, color: 'var(--red)',   textColor: '' },
-        { el: invFill,   pct: shownInv, color: GOLD_BAR,       textColor: GOLD_TEXT },
-        { el: savFill,   pct: shownSav, color: 'var(--green)', textColor: '' },
-      ];
-      segs.filter(s => s.pct <= 0).forEach(s => { s.el.style.display = 'none'; });
-      const visible = segs.filter(s => s.pct > 0).sort((a, b) => b.pct - a.pct);
-      let cursor = 0;
-      visible.forEach((s, i) => {
-        const isFirst = i === 0;
-        const isLast  = i === visible.length - 1;
-        const radius  = isFirst && isLast ? '12px'
-                      : isFirst ? '12px 0 0 12px'
-                      : isLast ? '0 12px 12px 0' : '0';
-        setSeg(s.el, s.pct, cursor, s.color, radius);
-        s.el.style.color = s.textColor;
-        cursor += s.pct;
-      });
-    }
     // Legend rows — Spent / Invested / Savings — with ₹ amount and %.
     const savAmt = net - invTotal;
     const savPct = 100 - spendPct - invPct;
@@ -7733,18 +7634,13 @@ function renderDash() {
       ...(invTotal > 0 ? [{ color: '#d4aa4f', amt: invTotal }] : []),
       { color: 'var(--green)', amt: keptAmt },
     ].filter(x => x.amt > 0);
-    const donutInc = document.getElementById('d-donut-inc');
-    donutInc.innerHTML = donutBox('Where your income went',
+    const splitInc = document.getElementById('d-split-inc');
+    splitInc.innerHTML = splitBar('Where your income went',
       `of ₹${fmt(Math.round(realIncome))} earned` + (realExpense + invTotal > realIncome ? ' · spent and invested more than earned' : ''),
       dSegs);
-    donutInc.style.display = '';
+    splitInc.style.display = '';
   } else {
-    document.getElementById('d-donut-inc').style.display = 'none';
-    spendWrap.style.display = 'none';
-    spendBar.classList.remove('over');
-    spendOver.style.display = 'none';
-    invFill.style.display = 'none';
-    savFill.style.display = 'none';
+    document.getElementById('d-split-inc').style.display = 'none';
     breakdown.style.display = 'none';
     netSub.style.display = '';
     netSub.style.color = '';
@@ -7771,11 +7667,6 @@ function renderDash() {
       .map(([type, amt]) => ({ type, amt, pct: amt / realExpense * 100 }))
       .sort((a,b) => b.pct - a.pct)
       .map(s => ({ ...s, color: TYPE_COLORS[s.type] || TYPE_FALLBACK[fb++ % TYPE_FALLBACK.length] }));
-    document.getElementById('d-typesplit-bar').innerHTML =
-      segs.map(s => {
-        const p = Math.round(s.pct);
-        return `<div style="width:${s.pct}%;background:${s.color}">${p >= 12 ? p + '%' : ''}</div>`;
-      }).join('');
     const dpTS = S.dashPeriod;
     // Maps the segment label to its key on the prior-aggregates object so
     // each row can show its own delta against the same period last cycle.
@@ -7788,7 +7679,7 @@ function renderDash() {
         + `<span class="cf-bd-amt">₹${fmt(Math.round(s.amt))}</span>`
         + miniDeltaHTML(s.amt, prior?.[typeKey[s.type]], typePol[s.type] || 'neutral', priorLbl)
         + `</div>`).join('');
-    document.getElementById('d-donut-type').innerHTML = donutBox('What the spending was on',
+    document.getElementById('d-split-type').innerHTML = splitBar('What the spending was on',
       `of ₹${fmt(Math.round(realExpense))} spent`,
       segs.map(x => ({ color: x.color, amt: x.amt })));
     tsBox.style.display = '';
