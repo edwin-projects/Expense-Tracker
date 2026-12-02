@@ -2431,20 +2431,13 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
       <div class="settle-detail" id="d-settle-detail"></div>
     </div>
 
-    <div class="sum-card bank-card collapsed" id="d-bank-card" style="display:none">
-      <div class="sum-card-head" onclick="toggleSumCard(this)">
-        <div>
-          <span class="sec-label" style="margin:0">Bank Balance</span>
-          <div class="sum-card-sub" id="d-bank-sub"></div>
-        </div>
-        <div class="sum-card-right">
-          <span class="sum-card-highlight" id="d-bank-total" style="color:var(--green)">₹0</span>
-          <span class="sum-card-chevron">▾</span>
-        </div>
+    <div class="settle-card" id="d-bank-card" onclick="this.classList.toggle('open')" style="display:none">
+      <div class="settle-lbl">Bank &amp; Cash</div>
+      <div class="settle-head">
+        <div class="settle-who" id="d-bank-who"></div>
+        <div class="settle-amt" id="d-bank-total">₹0</div>
       </div>
-      <div class="sum-card-body" style="padding:0 0 4px">
-        <div id="d-bank-list"></div>
-      </div>
+      <div class="settle-detail" id="d-bank-list"></div>
     </div>
 
     <div class="sec-label">Cash Flow</div>
@@ -3158,7 +3151,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-08';
+const APP_VERSION = '2026-12-02-09';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -7477,18 +7470,24 @@ function renderBankCard() {
   const card = document.getElementById('d-bank-card');
   if (!card) return;
   const live = S.accounts.filter(a => !a.archived);
-  const banks = live.filter(a => a.type === 'Bank').sort((x, y) => accountBalance(y) - accountBalance(x));
-  const cash = live.filter(a => a.type === 'Cash').reduce((t, a) => t + accountBalance(a), 0);
-  if (!banks.length) { card.style.display = 'none'; return; }
-  const total = banks.reduce((t, a) => t + accountBalance(a), 0);
+  const byBal = (x, y) => accountBalance(y) - accountBalance(x);
+  const banks = live.filter(a => a.type === 'Bank').sort(byBal);
+  const cashes = live.filter(a => a.type === 'Cash').sort(byBal);
+  if (!banks.length && !cashes.length) { card.style.display = 'none'; return; }
+  const sum = arr => arr.reduce((t, a) => t + accountBalance(a), 0);
+  const bankTot = sum(banks), cashTot = sum(cashes);
+  const R = n => '₹' + fmt(Math.round(n));
   card.style.display = '';
-  document.getElementById('d-bank-total').textContent = '₹' + fmt(Math.round(total));
-  document.getElementById('d-bank-sub').textContent = banks.length + (banks.length > 1 ? ' accounts' : ' account')
-    + (cash ? ' · + ₹' + fmt(Math.round(cash)) + ' cash in hand' : '');
-  document.getElementById('d-bank-list').innerHTML = banks.map(a => {
+  document.getElementById('d-bank-total').textContent = R(bankTot + cashTot);
+  document.getElementById('d-bank-who').innerHTML = `<b>Bank</b> ${R(bankTot)} · <b>Cash</b> ${R(cashTot)}`;
+  const row = a => {
     const owner = a.owner || 'Joint';
-    return `<div class="bank-row" onclick="setLogAccountFilter(${a.id})"><span>${escapeHtml(a.name)}<span class="acct-chip owner-${owner.toLowerCase()}">${escapeHtml(owner)}</span></span><span class="bank-amt">₹${fmt(Math.round(accountBalance(a)))}</span></div>`;
-  }).join('') + `<div class="bank-row total"><span>Bank total</span><span class="bank-amt">₹${fmt(Math.round(total))}</span></div>`;
+    return `<div class="settle-row" onclick="event.stopPropagation();setLogAccountFilter(${a.id})"><span class="sr-name">${escapeHtml(a.name)}<small>${escapeHtml(owner)}</small></span><span class="sr-fig">${R(accountBalance(a))}</span></div>`;
+  };
+  const part = (label, arr, tot) => arr.length
+    ? `<div class="settle-row muted" style="padding-top:2px"><span class="sr-name">${label}</span></div>` + arr.map(row).join('')
+      + `<div class="settle-row"><span class="sr-name"><b>${label} total</b></span><span class="sr-fig">${R(tot)}</span></div>` : '';
+  document.getElementById('d-bank-list').innerHTML = part('Bank accounts', banks, bankTot) + part('Cash', cashes, cashTot);
 }
 
 function renderDash() {
@@ -8257,6 +8256,8 @@ function toggleAllDashCards() {
   cards.forEach(c => c.classList.toggle('collapsed', !anyClosed));
   const settle = document.getElementById('d-settle');
   if (settle) { settleExpanded = anyClosed; settle.classList.toggle('open', anyClosed); }
+  const bank = document.getElementById('d-bank-card');
+  if (bank) bank.classList.toggle('open', anyClosed);
   syncDashAllBtn();
 }
 
