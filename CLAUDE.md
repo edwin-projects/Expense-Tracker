@@ -101,7 +101,7 @@ figure in the element the selector list already covers rather than inventing a m
 
 ## Design Principles
 - Aesthetic: premium and minimal, not flowery or decorative. Favour elegance and restraint.
-- **One palette, dark only.** `:root` is **Vault** — warm graphite, ivory ink, brass. There is
+- **One palette, dark only.** `:root` is **Pine & Gold** — deep pine-green graphite, bright ivory ink, gold gradients (selected chips, primary buttons); tiles are soft tinted gradients with a hairline edge, green-tinted for money in and red-tinted for money out. There is
   no light theme and no theme toggle: don't add one back, and don't hard-code a colour in a
   rule. Every component reads from the tokens.
 - **Depth, not outlines.** Cards carry a surface and a soft shadow — no 1px fences, no tinted

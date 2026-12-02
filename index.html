@@ -16,25 +16,25 @@
    read at night, on a phone, and one palette is one thing to keep
    right. Every component reads from these tokens. */
 :root {
-  --bg: #131315;
-  --bg2: #171719;
-  --surface: #1c1c1f;
-  --border: #26262a;
-  --border2: #34343a;
-  --ink: #f0eee9;
-  --ink2: #a5a29b;
-  --ink3: #7d7871;
+  --bg: #0d1713;
+  --bg2: #111f19;
+  --surface: #16251f;
+  --border: #223a30;
+  --border2: #2f4a3d;
+  --ink: #f1f5ef;
+  --ink2: #c4d2c9;
+  --ink3: #9fb2a6;
   /* Every bar on the Summary is drawn at the weight of the 12-month chart's
      columns, so a proportion reads the same wherever it appears. */
   --bar-h: 18px;
   --bar-r: 5px;
-  --amber: #d3b168;
-  --amber-light: #e3c88e;
-  --amber-bg: #241f16;
-  --amber-border: #453a22;
-  --red: #d98b84;
-  --green: #7fbf95;
-  --green-bg: #17201a;
+  --amber: #e6cd85;
+  --amber-light: #f0dc9c;
+  --amber-bg: #2a2616;
+  --amber-border: #5a4c25;
+  --red: #f0a597;
+  --green: #8fe0ac;
+  --green-bg: #14281e;
   --blue: #8fa8d9;
   --blue-bg: #191d26;
   --pink: #c294a8;
@@ -45,46 +45,46 @@
   --pink-border-soft: #3f2f37;
   --teal-border-soft: #2a3f3c;
   --green-border-soft: #2b3f33;
-  --acct-chip-bg: #232326;
-  --acct-chip-border: #32323a;
+  --acct-chip-bg: #1b2d25;
+  --acct-chip-border: #2a4036;
   --acct-liab-bg: #241a19;
   --acct-liab-border: #3f2a28;
   --btn-edit-border: #333f52;
   --btn-del-border: #3f2a28;
   --hl-bg: #4a3d1c;
   --hl-ink: #f0eee9;
-  --card-networth-bg: #1c1c1f;
+  --card-networth-bg: #16251f;
   --card-networth-border: transparent;
   --card-networth-ink: #a9bde2;
-  --card-liab-bg: #1c1c1f;
+  --card-liab-bg: #16251f;
   --card-liab-border: transparent;
   --card-liab-ink: #dfa19b;
   --card-liab-val: #d98b84;
-  --card-noness-bg: #1c1c1f;
+  --card-noness-bg: #16251f;
   --card-noness-border: transparent;
   --card-noness-ink: #d3b168;
   --card-noness-sub: #b99b5c;
-  --card-ess-bg: #1c1c1f;
+  --card-ess-bg: #16251f;
   --card-ess-border: transparent;
   --card-ess-ink: #8fcaa3;
   --card-ess-sub: #7fbf95;
-  --tint-add: #151314;
-  --tint-income: #131513;
-  --tint-transfer: #131416;
+  --tint-add: #0f1a15;
+  --tint-income: #0f1a15;
+  --tint-transfer: #0f1a15;
   --transfer-bg: #191d26;
   --transfer-border: #333c52;
   --transfer-ink: #9db1de;
   --longterm-bg: #201e19;
   --longterm-border: #37332a;
   --longterm-ink: #c3ab79;
-  --btn-dark-text: #131315;
-  --grad-gold: linear-gradient(135deg, #e0c187 0%, #b8973f 100%);
-  --grad-gold-ink: #17140e;
+  --btn-dark-text: #0d1713;
+  --grad-gold: linear-gradient(180deg, #f0dc9c 0%, #c2a050 100%);
+  --grad-gold-ink: #1b1608;
   --grad-red: linear-gradient(135deg, #e0968f 0%, #b96058 100%);
   --grad-red-ink: #170f0e;
   --scrim: rgba(0,0,0,0.66);
-  --divider: rgba(255,255,255,0.055);
-  --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 26px rgba(0,0,0,0.34);
+  --divider: rgba(255,255,255,0.07);
+  --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 26px rgba(0,0,0,0.3);
   --shadow-md: 0 2px 6px rgba(0,0,0,0.5), 0 18px 40px rgba(0,0,0,0.5);
   --radius: 18px;
   --radius-sm: 12px;
@@ -1203,7 +1203,7 @@ select.finput option { background: white; color: var(--ink); }
   text-align: center;
   white-space: nowrap;
 }
-.period-btn.active { background: var(--amber-bg); box-shadow: inset 0 0 0 1px var(--amber-border); color: var(--amber); font-weight: 600; }
+.period-btn.active { font-weight: 600; }
 #month-picker { margin: 0 0 8px; }
 .month-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .month-chip {
@@ -2040,6 +2040,13 @@ select.modal-input option,
 .sync-dot.offline { background: var(--ink2); }
 
 body { transition: background 0.25s ease; }
+/* Pine & gold: tiles are a soft vertical tint with a hairline edge; the selected chip is gold. */
+body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%) fixed, var(--bg); }
+.stat-card, .settle-card, .sum-card { background: linear-gradient(160deg, #1a2c24 0%, #121f19 100%); box-shadow: inset 0 0 0 1px var(--border2), var(--shadow); }
+.stat-card.green { background: linear-gradient(160deg, #1b3a2b 0%, #12261d 100%); }
+.stat-card.red { background: linear-gradient(160deg, #3a2420 0%, #241613 100%); }
+.period-btn { box-shadow: inset 0 0 0 1px var(--border2); }
+.period-btn.active { background: var(--grad-gold); color: var(--grad-gold-ink); box-shadow: 0 4px 14px rgba(214,178,90,.3); }
 </style>
 </head>
 <body>
@@ -3113,7 +3120,7 @@ body { transition: background 0.25s ease; }
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-04';
+const APP_VERSION = '2026-12-02-05';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
