@@ -2099,11 +2099,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .spend-wrap, .typesplit-bar, #d-spend-over { display: none !important; }
 .donut-box { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 0 10px; }
 .donut-title { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink2); }
-.donut-sub { font-size: 12px; color: var(--ink3); margin: 3px 0 10px; font-variant-numeric: tabular-nums; }
-.donut-ring { width: 132px; height: 132px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-.donut-hole { width: 92px; height: 92px; border-radius: 50%; background: #14231c; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.donut-c1 { font-size: 19px; font-weight: 400; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.donut-c2 { font-size: 10.5px; color: var(--ink3); text-transform: uppercase; letter-spacing: 0.12em; margin-top: 1px; }
+.donut-sub { font-size: 12px; color: var(--ink3); margin: 3px 0 9px; font-variant-numeric: tabular-nums; }
+.lbar { display: flex; width: 100%; height: 28px; border-radius: 9px; overflow: hidden; gap: 2px; margin: 0 0 8px; }
+.lbar div { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #14120a; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -3189,7 +3187,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-13';
+const APP_VERSION = '2026-12-02-14';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -7504,13 +7502,14 @@ function renderTypeBreakdown(boxId, barId, legendId, accts, total, expandedType,
 
 // Bank balance tile: every live Bank account and what it holds today, with cash in hand
 // noted beside the total. Tapping an account opens its transactions in the Log.
-// A donut with its title and a one-line "of what" under it. Segments are {color, amt}.
-function donutBox(title, sub, segs, cTop, cSub) {
+// A labelled bar with its title and a one-line "of what" under it. Segments are {color, amt}.
+function donutBox(title, sub, segs) {
   const tot = segs.reduce((t, x) => t + x.amt, 0) || 1;
-  let acc = 0;
-  const stops = segs.map(x => { const a = acc / tot * 100; acc += x.amt; return `${x.color} ${a}% ${acc / tot * 100}%`; }).join(', ');
-  return `<div class="donut-title">${title}</div><div class="donut-sub">${sub}</div>`
-    + `<div class="donut-ring" style="background:conic-gradient(${stops})"><div class="donut-hole"><span class="donut-c1">${cTop}</span><span class="donut-c2">${cSub}</span></div></div>`;
+  const cells = segs.map(x => {
+    const pc = x.amt / tot * 100;
+    return `<div style="width:${pc}%;background:${x.color}">${pc >= 12 ? Math.round(pc) + '%' : ''}</div>`;
+  }).join('');
+  return `<div class="donut-title">${title}</div><div class="donut-sub">${sub}</div><div class="lbar">${cells}</div>`;
 }
 
 function renderBankCard() {
@@ -7724,7 +7723,7 @@ function renderDash() {
     const donutInc = document.getElementById('d-donut-inc');
     donutInc.innerHTML = donutBox('Where your income went',
       `of ₹${fmt(Math.round(realIncome))} earned` + (realExpense + invTotal > realIncome ? ' · spent and invested more than earned' : ''),
-      dSegs, Math.max(0, Math.round(keptAmt / realIncome * 100)) + '%', 'kept');
+      dSegs);
     donutInc.style.display = '';
   } else {
     document.getElementById('d-donut-inc').style.display = 'none';
@@ -7778,7 +7777,7 @@ function renderDash() {
         + `</div>`).join('');
     document.getElementById('d-donut-type').innerHTML = donutBox('What the spending was on',
       `of ₹${fmt(Math.round(realExpense))} spent`,
-      segs.map(x => ({ color: x.color, amt: x.amt })), '₹' + fmt(Math.round(realExpense)), 'spent');
+      segs.map(x => ({ color: x.color, amt: x.amt })));
     tsBox.style.display = '';
   } else {
     tsBox.style.display = 'none';
