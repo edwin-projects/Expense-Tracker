@@ -433,15 +433,15 @@ body:has(#page-transfer.active) { background: var(--tint-transfer); }
      print. Paired with the extra air above, it does the work the old
      card borders were doing: it separates sections. */
   letter-spacing: 0.2em;
-  margin: 20px 0 6px 3px;
+  margin: 14px 0 5px 3px;
 }
 .sec-label:first-of-type { margin-top: 6px; }
 
 /* ── Summary: every card collapses to just its headline, and expands on
    tap to exactly what's there today (same ids, same drill-down links). ── */
 .dash-allrow {
-  display: flex; align-items: center; justify-content: flex-end;
-  margin: 6px 0 2px;
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 4px 0 6px;
 }
 .dash-allbtn {
   font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em;
@@ -1188,25 +1188,23 @@ select.finput option { background: white; color: var(--ink); }
 }
 
 /* ── DASHBOARD ── */
-.period-row { display: flex; gap: 6px; margin: 14px 0 16px; }
+.period-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.dash-range { font-size: 11.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .period-btn {
-  flex: 1;
-  padding: 9px 4px 8px;
-  border-radius: 0;
+  padding: 6px 12px;
+  border-radius: 99px;
   border: none;
-  border-bottom: 1.5px solid transparent;
-  background: none;
-  color: var(--ink3);
+  background: var(--surface);
+  color: var(--ink2);
   font-family: 'Outfit', system-ui, -apple-system, sans-serif;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   text-align: center;
   white-space: nowrap;
-  transition: all 0.15s;
 }
-.period-btn.active { background: none; border-bottom-color: var(--amber); color: var(--ink); font-weight: 600; }
-#month-picker { margin: -8px 0 16px; }
+.period-btn.active { background: var(--amber-bg); box-shadow: inset 0 0 0 1px var(--amber-border); color: var(--amber); font-weight: 600; }
+#month-picker { margin: 0 0 8px; }
 .month-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .month-chip {
   text-align: center; padding: 8px 0; border-radius: 9px;
@@ -2376,20 +2374,6 @@ body { transition: background 0.25s ease; }
 
   <!-- DASHBOARD PAGE -->
   <div id="page-dash" class="page active">
-    <div class="period-row">
-      <div class="period-btn active" onclick="setPeriod('month',this)">This Month</div>
-      <div class="period-btn" onclick="setPeriod('lastmonth',this)">Last Month</div>
-      <div class="period-btn" id="period-months-btn" onclick="openMonthPicker(this)">Months ▾</div>
-      <div class="period-btn" onclick="setPeriod('year',this)">Full Year</div>
-    </div>
-    <div id="month-picker" style="display:none">
-      <div class="month-grid" id="month-grid"></div>
-    </div>
-
-    <div class="dash-allrow">
-      <button class="dash-allbtn" id="dash-all-btn" onclick="toggleAllDashCards()">Expand all</button>
-    </div>
-
     <div class="settle-card" id="d-settle" onclick="toggleSettle()" style="display:none">
       <div class="settle-lbl">Settle Up</div>
       <div class="settle-head">
@@ -2398,6 +2382,24 @@ body { transition: background 0.25s ease; }
       </div>
       <div class="settle-since" id="d-settle-since"></div>
       <div class="settle-detail" id="d-settle-detail"></div>
+    </div>
+
+    <div class="period-row">
+      <div class="period-btn" data-period="today" onclick="setPeriod('today',this)">Today</div>
+      <div class="period-btn" data-period="yesterday" onclick="setPeriod('yesterday',this)">Yesterday</div>
+      <div class="period-btn" data-period="week" onclick="setPeriod('week',this)">This Week</div>
+      <div class="period-btn active" data-period="month" onclick="setPeriod('month',this)">This Month</div>
+      <div class="period-btn" data-period="lastmonth" onclick="setPeriod('lastmonth',this)">Last Month</div>
+      <div class="period-btn" data-period="months" id="period-months-btn" onclick="openMonthPicker(this)">Months ▾</div>
+      <div class="period-btn" data-period="year" onclick="setPeriod('year',this)">FY YTD</div>
+      <div class="period-btn" data-period="all" onclick="setPeriod('all',this)">Lifetime</div>
+    </div>
+    <div id="month-picker" style="display:none">
+      <div class="month-grid" id="month-grid"></div>
+    </div>
+    <div class="dash-allrow">
+      <div class="dash-range" id="d-range"></div>
+      <button class="dash-allbtn" id="dash-all-btn" onclick="toggleAllDashCards()">Expand all</button>
     </div>
 
     <div class="sec-label">Cash Flow</div>
@@ -3111,7 +3113,7 @@ body { transition: background 0.25s ease; }
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-02';
+const APP_VERSION = '2026-12-02-03';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -3931,7 +3933,7 @@ function enterApp() {
   resetIncomeForm();
   // Start the Summary period on "This Month" each session.
   S.dashPeriod = 'month';
-  document.querySelectorAll('.period-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('active', b.dataset.period === 'month'));
   document.getElementById('month-picker').style.display = 'none';
   ensureDailySnapshot();
   syncNow();
@@ -6867,6 +6869,10 @@ function inPeriod(dateStr, period = S.dashPeriod) {
   if (period === 'months') return S.dashMonths.includes(dateStr.slice(0,7));
   const now = new Date();
   const d = new Date(dateStr + 'T00:00:00');
+  if (period === 'today' || period === 'yesterday' || period === 'week') {
+    const r = getDashRange(period);
+    return dateStr >= r.start && dateStr <= r.end;
+  }
   if (period === 'year')    return fyStartYear(d) === fyStartYear(now);
   if (period === 'month')   return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
   if (period === 'lastmonth') {
@@ -6876,15 +6882,21 @@ function inPeriod(dateStr, period = S.dashPeriod) {
   return true;
 }
 
-const PERIOD_LABELS = { month: 'This Month', lastmonth: 'Last Month', months: 'Selected Months', year: 'Full Year' };
+const PERIOD_LABELS = { month: 'This Month', lastmonth: 'Last Month', months: 'Selected Months', year: 'FY YTD', today: 'Today', yesterday: 'Yesterday', week: 'This Week', all: 'Lifetime' };
 
 // ── Period-over-period comparison ─────────────────────────────────────
 // Returns the date range covered by the active dashboard filter, capped at
 // today for any in-flight period (you can't compare June 1–30 in early June).
-function getDashRange() {
+function getDashRange(periodArg) {
   const now = new Date();
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-  const period = S.dashPeriod;
+  const period = periodArg || S.dashPeriod;
+  if (period === 'today')     return { start: ymd(now), end: ymd(now) };
+  if (period === 'yesterday') { const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); return { start: ymd(y), end: ymd(y) }; }
+  if (period === 'week') {
+    const back = (now.getDay() + 6) % 7;                       // weeks run Monday → Sunday
+    return { start: ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back)), end: ymd(now) };
+  }
   if (period === 'month') {
     const start = new Date(now.getFullYear(), now.getMonth(), 1);
     return { start: ymd(start), end: ymd(now) };
@@ -6929,6 +6941,15 @@ function getPriorRange() {
     const e = new Date(yr, mo, 0);
     return { start: ymd(s), end: ymd(e) };
   };
+  if (S.dashPeriod === 'today' || S.dashPeriod === 'yesterday') {
+    const d = new Date(cur.start + 'T00:00:00');
+    const y = ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
+    return { start: y, end: y };
+  }
+  if (S.dashPeriod === 'week') {
+    const d = new Date(cur.start + 'T00:00:00');
+    return { start: ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7)), end: ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1)) };
+  }
   if (S.dashPeriod === 'month') {
     const now = new Date();
     return fullMonthBefore(now.getFullYear(), now.getMonth());
@@ -7406,6 +7427,16 @@ function renderTypeBreakdown(boxId, barId, legendId, accts, total, expandedType,
 }
 
 function renderDash() {
+  // Date range under the period chips, so the figures say what they cover.
+  const rangeEl = document.getElementById('d-range');
+  if (rangeEl) {
+    let r = getDashRange();
+    if (!r && S.dashPeriod === 'all') {
+      const ds = [...S.entries, ...S.income, ...S.transfers].map(x => x.date).filter(Boolean).sort();
+      r = ds.length ? { start: ds[0], end: new Date().toISOString().slice(0, 10) } : null;
+    }
+    rangeEl.textContent = !r ? '' : (r.start === r.end ? fmtDate(r.start) : fmtDate(r.start) + ' – ' + fmtDate(r.end));
+  }
   // Period-over-period comparison — computed once up front and threaded
   // into the cards as they render. Each call to setChip below carries a
   // polarity hint ('up-good' = more is better, 'up-bad' = less is better)
