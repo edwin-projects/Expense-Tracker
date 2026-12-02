@@ -2071,7 +2071,13 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .bank-row.total { cursor: default; font-weight: 600; }
 .bank-row.total .bank-amt { color: var(--green); }
 /* Bank & Cash and Settle Up are a matched pair: same rows, same height, even when a note is empty. */
-#d-bank-card, #d-settle { min-height: 92px; }
+#d-bank-card, #d-settle { min-height: 70px; padding: 6px 14px 7px; }
+#d-bank-card .settle-head, #d-settle .settle-head { margin-top: 2px; }
+#d-bank-card .settle-since, #d-settle .settle-since { margin-top: 2px; }
+.settle-who { min-width: 0; }
+.settle-amt { flex: none; white-space: nowrap; font-weight: 500; letter-spacing: -0.01em; -webkit-text-fill-color: transparent; background: linear-gradient(180deg, #fbeab0 0%, #d4aa4f 100%); -webkit-background-clip: text; background-clip: text; }
+#d-bank-total { background: linear-gradient(180deg, #c4f5d4 0%, #5fc88a 100%); -webkit-background-clip: text; background-clip: text; }
+.settle-card.square .settle-amt { background: none; -webkit-text-fill-color: var(--ink3); }
 #d-bank-card .settle-since:empty, #d-settle .settle-since:empty { display: block; min-height: 14px; }
 </style>
 </head>
@@ -3156,7 +3162,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-10';
+const APP_VERSION = '2026-12-02-11';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
