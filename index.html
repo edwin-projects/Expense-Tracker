@@ -532,6 +532,11 @@ body:has(#page-transfer.active) { background: var(--tint-transfer); }
 .finput::placeholder { color: var(--ink3); }
 select.finput { cursor: pointer; }
 select.finput option { background: white; color: var(--ink); }
+.amt-bar { display:none; align-items:center; gap:8px; margin:8px 2px 0; }
+.amt-bar.on { display:flex; }
+.amt-bar .amt-res { flex:1; color:var(--amber); font-size:15px; font-variant-numeric:tabular-nums; }
+.amt-bar button { width:48px; height:36px; border:0; border-radius:12px; background:var(--border); color:var(--ink); font:inherit; font-size:20px; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+.amt-bar button:active { opacity:.6; }
 .amt-sym { font-size: 22px; color: var(--ink3); font-weight: 300; }
 
 /* ── PILLS ── */
@@ -3106,7 +3111,7 @@ body { transition: background 0.25s ease; }
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-11-28-01';
+const APP_VERSION = '2026-12-02-01';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -8819,12 +8824,51 @@ function formatIndianNumber(str) {
   return grouped;
 }
 
+// Amount fields accept a running sum: "500 + 385", "3,000 − 200". Operands are
+// grouped Indian-style as they're typed; parseAmount() evaluates, so every
+// existing save path gets the total without knowing about the maths.
+const AMT_OPS = /[+\u2212\-]/;
+function evalAmountExpr(str) {
+  const t = String(str ?? '').replace(/[,\s]/g, '').replace(/\u2212/g, '-');
+  if (!t || !/^[0-9.]*([+-][0-9.]*)*$/.test(t)) return NaN;
+  const parts = t.match(/[+-]?[0-9.]*/g).filter(x => x !== '');
+  let total = 0, any = false;
+  for (const p of parts) {
+    const sign = p[0] === '-' ? -1 : 1;
+    const n = parseFloat(p.replace(/^[+-]/, ''));
+    if (isNaN(n)) continue;
+    total += sign * n; any = true;
+  }
+  return any ? Math.round(total * 100) / 100 : NaN;
+}
+function formatAmountExpr(str) {
+  const raw = String(str ?? '').replace(/\s/g, '');
+  const toks = raw.split(/([+\u2212\-])/);
+  let out = '';
+  toks.forEach((tok, i) => {
+    if (AMT_OPS.test(tok) && tok.length === 1) {
+      if (out === '') return;                       // no leading operator
+      out = out.replace(/ [+\u2212] $/, '');   // a doubled operator replaces the first
+      out += ' ' + (tok === '+' ? '+' : '\u2212') + ' ';
+    } else out += formatIndianNumber(tok);
+  });
+  return out;
+}
 function parseAmount(str) {
-  const n = parseFloat(String(str ?? '').replace(/,/g, ''));
+  const s = String(str ?? '');
+  if (AMT_OPS.test(s)) return evalAmountExpr(s);
+  const n = parseFloat(s.replace(/,/g, ''));
   return isNaN(n) ? NaN : n;
 }
 
 function onAmountInput(el) {
+  if (AMT_OPS.test(el.value)) {
+    el.value = formatAmountExpr(el.value);
+    el.setSelectionRange(el.value.length, el.value.length);
+    amtBarUpdate(el);
+    return;
+  }
+  amtBarUpdate(el);
   const oldVal = el.value;
   const wasAtEnd = el.selectionStart === oldVal.length;
   const digitsBefore = oldVal.slice(0, el.selectionStart).replace(/[^0-9]/g, '').length;
@@ -8844,6 +8888,57 @@ function onAmountInput(el) {
   }
   el.setSelectionRange(pos, pos);
 }
+
+// + / − / = strip under whichever amount field is focused (the phone's decimal
+// keypad has no operator keys). Buttons never take focus, so the keyboard stays up.
+function amtBarFor(el) {
+  if (el._amtBar) return el._amtBar;
+  const bar = document.createElement('div');
+  bar.className = 'amt-bar';
+  bar.innerHTML = '<span class="amt-res"></span><button type="button" data-op="+">+</button><button type="button" data-op="-">\u2212</button><button type="button" data-op="=">=</button>';
+  bar.addEventListener('pointerdown', e => e.preventDefault());
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    amtOp(el, b.dataset.op);
+  });
+  (el.closest('.fcard') || el).insertAdjacentElement('afterend', bar);
+  el._amtBar = bar;
+  return bar;
+}
+function amtBarUpdate(el) {
+  const bar = amtBarFor(el);
+  const res = bar.querySelector('.amt-res');
+  if (AMT_OPS.test(el.value)) {
+    const v = evalAmountExpr(el.value);
+    res.textContent = isNaN(v) ? '' : '= \u20B9' + fmt(v);
+  } else res.textContent = '';
+}
+function amtOp(el, op) {
+  if (op === '=') {
+    const v = evalAmountExpr(el.value);
+    if (!isNaN(v)) el.value = formatIndianNumber(String(Math.max(0, v)));
+  } else if (el.value.trim() !== '') {
+    el.value = formatAmountExpr(el.value.replace(/[\s+\u2212-]+$/, '') + op);
+  }
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.setSelectionRange(el.value.length, el.value.length);
+}
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  if (el.matches && el.matches('input[oninput*="onAmountInput"]')) amtBarFor(el).classList.add('on');
+});
+document.addEventListener('focusout', e => {
+  const el = e.target;
+  if (el._amtBar) {
+    // Settle a half-written sum into its total when leaving the field.
+    if (AMT_OPS.test(el.value)) {
+      const v = evalAmountExpr(el.value);
+      if (!isNaN(v)) el.value = formatIndianNumber(String(Math.max(0, v)));
+      amtBarUpdate(el);
+    }
+    el._amtBar.classList.remove('on');
+  }
+});
 
 function fmtDate(s) {
   if (!s) return '';
