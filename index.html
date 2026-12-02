@@ -2048,16 +2048,22 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .period-btn { box-shadow: inset 0 0 0 1px var(--border2); }
 .period-btn.active { background: var(--grad-gold); color: var(--grad-gold-ink); box-shadow: 0 4px 14px rgba(214,178,90,.3); }
 .stat-card.amber, .stat-card.networth, .stat-card.liab-tint, .stat-card.noness, .stat-card.ess, .stat-card.fun, .stat-card.longterm, .stat-card.deficit, .stat-card.surplus { background: linear-gradient(160deg, #1a2c24 0%, #121f19 100%); }
-/* Compact: single-figure cards read as one row (figure left, change right) instead of a centred stack. */
-.stat-card.full .stat-head { flex-direction: row; align-items: center; justify-content: space-between; text-align: left; }
-.stat-card.full .stat-right { flex-direction: column; align-items: flex-end; gap: 1px; margin-top: 0; }
-.stat-grid { gap: 5px; margin-bottom: 5px; }
-.stat-card { padding: 6px 11px 7px; }
-.sec-label { margin: 10px 0 4px 3px; }
-.period-row { gap: 5px; margin: 4px 0 6px; }
-.period-btn { padding: 5px 11px; font-size: 11.5px; }
-.settle-card { padding: 6px 12px 7px; margin: 3px 0 5px; }
-.settle-head { margin-top: 4px; }
+/* Room to breathe: every tile is a centred stack — label, figure, then the change and note beneath. */
+.stat-head, .stat-card.full .stat-head { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3px; }
+.stat-right, .stat-card.full .stat-right { flex-direction: row; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; max-width: none; flex-wrap: wrap; }
+.stat-noterow { max-width: none; }
+.stat-grid { gap: 10px; margin-bottom: 10px; }
+.stat-card { padding: 14px 12px 14px; }
+.stat-lbl { margin-bottom: 4px; }
+.stat-val { font-size: 21px; }
+.stat-card.full .stat-val { font-size: 26px; }
+.stat-card.networth .stat-val { font-size: 28px; }
+.sec-label { margin: 24px 0 8px 3px; }
+.period-row { gap: 8px; margin: 8px 0 10px; }
+.period-btn { padding: 8px 14px; font-size: 12.5px; }
+.dash-allrow { margin: 8px 0 12px; }
+.settle-card { padding: 14px 16px 14px; margin: 6px 0 10px; }
+.settle-head { margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -3131,7 +3137,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-06';
+const APP_VERSION = '2026-12-02-07';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
