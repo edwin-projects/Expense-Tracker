@@ -114,6 +114,7 @@ figure in the element the selector list already covers rather than inventing a m
   (weight 200–300), labels at 9.5px uppercase with 0.17–0.2em tracking, everything between
   quiet. Apply `font-variant-numeric: tabular-nums` so digits stay the same width and align
   cleanly in columns/rows — figures must not visually "dance" up and down.
+- **Controls look like controls.** A dropdown is a labelled box with a visible chevron, left-aligned; a file upload is a button with an icon; related controls sit together under one label and secondary ones (paste, search) fold away or come after. Never a bare line of text that happens to be tappable.
 - **Icons are line icons.** Inline SVG at 1.6px stroke, `currentColor`. No emoji in the UI —
   they render as another vendor's artwork and undo everything above.
 - The ₹ symbol and all numeric values follow the same standard sans-serif styling.
