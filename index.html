@@ -2094,6 +2094,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .recon-row.red { box-shadow: inset 3px 0 0 var(--red); } .recon-row.amber { box-shadow: inset 3px 0 0 var(--amber); }
 .recon-row .rr-main { flex: 1; min-width: 0; } .recon-row small { display: block; color: var(--ink3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recon-row .rr-amt { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+.recon-row .rr-btns { display: flex; flex-direction: column; gap: 5px; align-items: stretch; }
+.recon-row button.sec { background: none; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--border2); font-weight: 500; }
+.recon-link { color: var(--amber); text-decoration: underline; cursor: pointer; }
 .recon-row button { font: inherit; font-size: 11.5px; padding: 5px 10px; border-radius: 99px; border: none; background: var(--grad-gold); color: var(--grad-gold-ink); font-weight: 600; }
 </style>
 </head>
@@ -3187,7 +3190,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-20';
+const APP_VERSION = '2026-12-02-21';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -3712,7 +3715,8 @@ async function syncNow() {
   // Shared bank statements: once the queue is flushed the server is authoritative.
   if (stmtRows && Array.isArray(stmtRows) && flushed) {
     S.recon = {};
-    stmtRows.forEach(r => { S.recon[Number(r.account)] = { file: r.file_name || '', rows: r.payload || [], at: r.uploaded_at || '', by: r.uploaded_by || '' }; });
+    stmtRows.forEach(r => { const pl = Array.isArray(r.payload) ? { rows: r.payload, ok: [] } : (r.payload || {});
+      S.recon[Number(r.account)] = { file: r.file_name || '', rows: pl.rows || [], ok: pl.ok || [], at: r.uploaded_at || '', by: r.uploaded_by || '' }; });
   }
   // Shared config lists (categories / types / frequencies / income sources).
   if (cfgRows && Array.isArray(cfgRows) && cfgRows[0]) {
@@ -8155,7 +8159,7 @@ function renderDash() {
 const RECON_DAY = 86400000;
 const reconDays = (a, b) => Math.abs(new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / RECON_DAY;
 const reconYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-let __reconMissing = [], __reconAcct = null;
+let __reconMissing = [], __reconAcct = null, __reconKeys = [];
 
 function reconSplit(line, sep) {
   const out = []; let cur = '', q = false;
@@ -8217,6 +8221,9 @@ function reconTxns(id, from, to) {
   return out;
 }
 
+const reconKeyMiss = r => 'm|' + r.d + '|' + r.a + '|' + String(r.n).slice(0, 40);
+const reconKeyExtra = t => 'e|' + t.kind + '|' + t.id + '|' + t.a;
+
 function reconcileAccount(id) {
   const st = S.recon[id];
   if (!st) return null;
@@ -8264,12 +8271,20 @@ function reconcileAccount(id) {
   const missing = rows.filter((_, ri) => !usedRow.has(ri));
   const matchedKeys = new Set(pairs.map(([, i]) => app[i].d + '|' + app[i].a));
   const extra = app.filter((_, i) => !usedApp.has(i)).map(t => ({ ...t, dup: matchedKeys.has(t.d + '|' + t.a) }));
+  // Lines the user has dismissed stay out of the flags, but their effect on the
+  // balance is kept so the difference at the top can still be explained.
+  const ok = new Set(st.ok || []);
+  let acc = 0, dismissed = 0;
+  const keep = (arr, key, contrib) => arr.filter(x => { if (ok.has(key(x))) { acc += contrib(x); dismissed++; return false; } return true; });
+  const missingK = keep(missing, reconKeyMiss, r => -r.a);
+  const extraK = keep(extra, reconKeyExtra, t => t.a);
+  const differsK = keep(differs, x => 'd|' + reconKeyMiss(x.r) + '|' + x.t.kind + '|' + x.t.id, x => x.t.a - x.r.a);
   const first = rows[0], last = rows[rows.length - 1];
   const dayBefore = reconYmd(new Date(new Date(from + 'T00:00:00').getTime() - RECON_DAY));
   const hasBal = first.b != null && last.b != null;
   const r0 = n => Math.round(n);
   return {
-    acct, from, to, dayBefore, hasBal, matched: usedRow.size - differs.length, total: rows.length, missing, extra, differs,
+    acct, from, to, dayBefore, hasBal, matched: usedRow.size - differs.length, total: rows.length, missing: missingK, extra: extraK, differs: differsK, acc: Math.round(acc), dismissed,
     bankClose: hasBal ? last.b : null, appClose: accountBalance(acct, to),
     diffClose: hasBal ? r0(accountBalance(acct, to) - last.b) : null,
     diffOpen:  hasBal ? r0(accountBalance(acct, dayBefore) - (first.b - first.a)) : null,
@@ -8286,7 +8301,7 @@ function reconLabel(n) {
 let __reconAsc = false;
 
 function reconRow(cls, main, sub, amt, btn, q = '') {
-  return `<div class="recon-row ${cls}" data-q="${escapeHtml((main + ' ' + sub + ' ' + amt + ' ' + q).toLowerCase())}"><div class="rr-main">${escapeHtml(main)}<small>${escapeHtml(sub)}</small></div><span class="rr-amt">${amt}</span>${btn || ''}</div>`;
+  return `<div class="recon-row ${cls}" data-q="${escapeHtml((main + ' ' + sub + ' ' + amt + ' ' + q).toLowerCase())}"><div class="rr-main">${escapeHtml(main)}<small>${escapeHtml(sub)}</small></div><span class="rr-amt">${amt}</span><span class="rr-btns">${btn || ''}</span></div>`;
 }
 
 function renderRecon() {
@@ -8305,18 +8320,21 @@ function renderRecon() {
   const flags = R.missing.length + R.extra.length + R.differs.length;
   const signed = n => (n < 0 ? '−' : '+') + R2(n);
   __reconMissing = R.missing;
+  const keys = []; __reconKeys = keys;
+  const dis = k => { keys.push(k); return `<button class="sec" onclick="reconDismiss(${keys.length - 1})">Dismiss</button>`; };
   const byDate = (x, y) => (__reconAsc ? 1 : -1) * ((x.d || x.r.d).localeCompare(y.d || y.r.d));
   const miss = R.missing.map((r, i) => ({ r, i })).sort((x, y) => byDate(x.r, y.r)).map(({ r, i }) => reconRow('red', reconLabel(r.n) || 'Bank entry', fmtDate(r.d), signed(r.a),
-    `<button onclick="reconAdd(${i})">Add</button>`, r.n)).join('');
+    `<button onclick="reconAdd(${i})">Add</button>` + dis(reconKeyMiss(r)), r.n)).join('');
   const dif = [...R.differs].sort((x, y) => byDate(x.r, y.r)).map(x => reconRow('red', reconLabel(x.r.n) || x.t.n, `${fmtDate(x.r.d)} · log has ${signed(x.t.a)}, bank has ${signed(x.r.a)}`, 'off by ' + R2(x.t.a - x.r.a),
-    `<button onclick="reconEdit('${x.t.kind}',${x.t.id})">Fix</button>`)).join('');
+    `<button onclick="reconEdit('${x.t.kind}',${x.t.id})">Fix</button>` + dis('d|' + reconKeyMiss(x.r) + '|' + x.t.kind + '|' + x.t.id))).join('');
   const ext = [...R.extra].sort(byDate).map(t => reconRow(t.dup ? 'red' : 'amber', t.n || t.kind, fmtDate(t.d) + (t.dup ? ' · same amount and date as another entry' : ''), signed(t.a),
-    `<button onclick="reconEdit('${t.kind}',${t.id})">Check</button>`)).join('');
+    `<button onclick="reconEdit('${t.kind}',${t.id})">Check</button>` + dis(reconKeyExtra(t)))).join('');
+  const left = R.hasBal ? R.diffClose - R.acc : 0;
   const sums = R.hasBal ? `<div class="recon-sum">
       <div class="ok">Bank statement<b>${'₹' + fmt(Math.round(R.bankClose))}</b></div>
       <div>App balance<b>${'₹' + fmt(Math.round(R.appClose))}</b></div>
-      <div class="${R.diffClose ? 'bad' : 'ok'}">Difference<b>${R.diffClose ? signed(R.diffClose) : 'Matched'}</b></div></div>
-      <div class="recon-why">As on ${fmtDate(R.to)}. A positive difference means the app shows more than the bank.</div>`
+      <div class="${left ? 'bad' : 'ok'}">Difference<b>${left ? signed(left) : 'Matched'}</b></div></div>
+      <div class="recon-why">As on ${fmtDate(R.to)}. A positive difference means the app shows more than the bank.${R.acc ? ` ${R2(R.acc)} of the gap is from the ${R.dismissed} line${R.dismissed > 1 ? 's' : ''} you dismissed, so it isn't counted.` : ''}</div>`
     : `<div class="recon-why">This statement has no balance column, so only the lines can be matched.</div>`;
   const openNote = R.diffOpen ? `<div class="recon-h red">Off before this statement</div><div class="recon-why">On ${fmtDate(R.dayBefore)} the app was already ${R2(R.diffOpen)} ${R.diffOpen > 0 ? 'higher' : 'lower'} than the bank. That comes from entries dated before ${fmtDate(R.from)} or from this account's opening balance, so this statement can't show which. Upload an earlier statement to find it, or correct the opening balance by ${R2(R.diffOpen)} in Accounts.</div>` : '';
   out.innerHTML = `<div class="recon-why" style="margin-top:12px">${escapeHtml(st.file || 'Pasted statement')} · ${fmtDate(R.from)} – ${fmtDate(R.to)} · ${R.total} lines · read ${fmtDate(st.at.slice(0, 10))}</div>` + sums + openNote
@@ -8324,7 +8342,8 @@ function renderRecon() {
     + (R.missing.length ? `<div class="recon-h red">${R.missing.length} on the statement, missing from the log</div><div class="recon-why">The bank moved this money but the log has nothing for it. Tap Add to enter it. If it is logged against a different account, open that entry and change its account instead.</div>${miss}` : '')
     + (R.differs.length ? `<div class="recon-h red">${R.differs.length} with a different amount</div><div class="recon-why">Same day and direction, but the amounts differ. Tap Fix and correct the entry to what the bank shows.</div>${dif}` : '')
     + (R.extra.length ? `<div class="recon-h amber">${R.extra.length} in the log, not on the statement</div><div class="recon-why">Logged against this account but the bank shows no matching line. Usual causes: it was paid by a credit card or another account, the wrong account or date was picked, or it was entered twice. Tap Check to correct or remove it.</div>${ext}` : '')
-    + (flags ? '' : '<div class="recon-why">Every line agrees. Nothing to fix.</div>');
+    + (flags ? '' : '<div class="recon-why">Every line agrees. Nothing to fix.</div>')
+    + (R.dismissed ? `<div class="recon-why" style="margin-top:14px">${R.dismissed} dismissed · <span class="recon-link" onclick="reconRestore()">Show them again</span></div>` : '');
   document.getElementById('recon-sort').textContent = __reconAsc ? 'Oldest first' : 'Newest first';
   reconFilter();
   count.textContent = flags ? flags + ' to review' : 'matched';
@@ -8336,14 +8355,36 @@ function reconFilter() {
   document.querySelectorAll('#recon-out .recon-row').forEach(r => { r.style.display = !q || r.dataset.q.replace(/,/g, '').includes(q) ? '' : 'none'; });
 }
 
+// Save one account's statement and its dismissed lines locally and to the shared table.
+function reconPersist(id) {
+  const st = S.recon[id];
+  queueOp('bank_statements', 'DELETE', id);
+  queueOp('bank_statements', 'POST', id, { account: id, file_name: st.file, uploaded_by: st.by, uploaded_at: st.at, payload: { rows: st.rows, ok: st.ok || [] } });
+  saveLocal();
+  pushChanges();
+}
+
 function reconStore(file, rows) {
   const id = Number(document.getElementById('recon-acct').value);
   if (!id) return toast('Pick the bank account first', 'err');
-  S.recon[id] = { file, rows, at: new Date().toISOString(), by: currentUser };
-  queueOp('bank_statements', 'DELETE', id);
-  queueOp('bank_statements', 'POST', id, { account: id, file_name: file, uploaded_by: currentUser, uploaded_at: S.recon[id].at, payload: rows });
-  saveLocal();
-  pushChanges();
+  S.recon[id] = { file, rows, at: new Date().toISOString(), by: currentUser, ok: (S.recon[id] || {}).ok || [] };
+  reconPersist(id);
+  renderRecon();
+}
+
+function reconDismiss(n) {
+  const st = S.recon[__reconAcct], k = __reconKeys[n];
+  if (!st || k == null) return;
+  st.ok = [...(st.ok || []), k];
+  reconPersist(__reconAcct);
+  renderRecon();
+}
+
+function reconRestore() {
+  const st = S.recon[__reconAcct];
+  if (!st) return;
+  st.ok = [];
+  reconPersist(__reconAcct);
   renderRecon();
 }
 
