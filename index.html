@@ -1447,9 +1447,9 @@ select.finput option { background: white; color: var(--ink); }
 .mc-col.sel .mc-mn { color: var(--ink); }
 
 /* Monthly trend */
-#d-trend { max-height: 360px; overflow-y: auto; }
+#d-trend { max-height: 360px; overflow: auto; }
 .trend-row {
-  display: grid; grid-template-columns: 0.85fr 0.85fr 0.8fr 1.1fr 1.6fr;
+  display: grid; grid-template-columns: 62px 66px 60px 78px 118px 82px 82px; min-width: 580px;
   gap: 4px; align-items: center; padding: 10px 10px;
   border-bottom: 1px solid var(--divider);
   font-size: 12.5px; font-variant-numeric: tabular-nums;
@@ -1470,6 +1470,8 @@ select.finput option { background: white; color: var(--ink); }
 .trend-net.neg { color: var(--red); font-weight: 600; }
 .trend-nw { color: var(--card-networth-ink); font-weight: 600; white-space: nowrap; }
 .trend-nw.neg { color: var(--red); }
+.trend-lt { color: var(--amber); font-weight: 600; }
+.trend-tot { color: var(--ink); font-weight: 600; }
 .trend-nw-pct { font-size: 10px; font-weight: 600; }
 .trend-nw-pct.pos { color: var(--green); }
 .trend-nw-pct.neg { color: var(--red); }
@@ -3219,7 +3221,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-03-01';
+const APP_VERSION = '2026-12-03-02';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -3420,15 +3422,19 @@ function loadLocal() {
   if (typeof S.logSettleOnly !== 'boolean') S.logSettleOnly = false;
   if (typeof S.configSynced !== 'boolean') S.configSynced = false;
   if (!S.nwSnapshots || typeof S.nwSnapshots !== 'object') S.nwSnapshots = {};
+  if (!S.ltSnapshots || typeof S.ltSnapshots !== 'object') S.ltSnapshots = {};
   // The month-end net-worth snapshots are a frozen cache, and every one taken
   // before accountBalance() started honouring openingDate was computed by
   // double-counting pre-opening movements. Drop them once so the Monthly
   // Trend recomputes against the corrected balances instead of showing a
   // step change this month that never happened. Nothing typed is lost —
   // these are derived figures the app fills in by itself.
-  if (S.nwSnapshotsRev !== 2) {
+  // Rev 3: long-term worth is snapshotted beside it, so both restart together
+  // and a month's two figures always come from the same moment.
+  if (S.nwSnapshotsRev !== 3) {
     S.nwSnapshots = {};
-    S.nwSnapshotsRev = 2;
+    S.ltSnapshots = {};
+    S.nwSnapshotsRev = 3;
   }
   // Per-person login PINs. Seed from the old single family PIN so nobody
   // is locked out after the upgrade — each person can change theirs in Config.
@@ -7409,6 +7415,13 @@ function netWorthAsOf(dateStr) {
     .reduce((s, a) => s + accountBalance(a, dateStr) * (a.isLiability ? -1 : 1), 0);
 }
 
+// Long-term holdings as of a past date, same basis as netWorthAsOf().
+function longTermAsOf(dateStr) {
+  return S.accounts
+    .filter(a => !a.archived && a.longTerm)
+    .reduce((s, a) => s + accountBalance(a, dateStr) * (a.isLiability ? -1 : 1), 0);
+}
+
 // Freezes active net worth at the end of each completed month, so the
 // Monthly Trend can show real month-over-month change. Once a month is
 // snapshotted the value is fixed (manually-valued accounts like FDs are
@@ -7420,10 +7433,11 @@ function ensureMonthlySnapshots() {
   for (let k = 1; k <= 14; k++) {
     const m = new Date(now.getFullYear(), now.getMonth() - k, 1);
     const key = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0');
-    if (S.nwSnapshots[key] == null) {
+    if (S.nwSnapshots[key] == null || S.ltSnapshots[key] == null) {
       const lastDay = new Date(m.getFullYear(), m.getMonth() + 1, 0);
       const ds = lastDay.getFullYear() + '-' + String(lastDay.getMonth()+1).padStart(2,'0') + '-' + String(lastDay.getDate()).padStart(2,'0');
       S.nwSnapshots[key] = Math.round(netWorthAsOf(ds));
+      S.ltSnapshots[key] = Math.round(longTermAsOf(ds));
       changed = true;
     }
   }
@@ -8061,6 +8075,9 @@ function renderDash() {
     t.nw = i < curIdx ? S.nwSnapshots[t.key]
          : i === curIdx ? Math.round(nw)
          : null;
+    t.lt = i < curIdx ? S.ltSnapshots[t.key]
+         : i === curIdx ? Math.round(ltTotal)
+         : null;
   });
   trend.forEach((t, i) => {
     const prev = i > 0 ? trend[i-1].nw : S.nwSnapshots[baselineKey];
@@ -8119,11 +8136,11 @@ function renderDash() {
     + `<div class="mc-row mc-dn">${mcDn.join('')}</div></div>`;
 
   document.getElementById('d-trend').innerHTML =
-    `<div class="trend-row trend-head"><span class="trend-month">Month</span><span>In</span><span>Out</span><span>Net</span><span>Net Worth</span></div>` +
+    `<div class="trend-row trend-head"><span class="trend-month">Month</span><span>In</span><span>Out</span><span>Net</span><span>Net Worth</span><span>Long-term</span><span>Total</span></div>` +
     trend.map(t => {
       const cur = t.key === curKey ? ' current' : '';
       if (t.inc === 0 && t.exp === 0) {
-        return `<div class="trend-row empty${cur}"><span class="trend-month">${t.label}</span><span>—</span><span>—</span><span>—</span><span>—</span></div>`;
+        return `<div class="trend-row empty${cur}"><span class="trend-month">${t.label}</span><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span></div>`;
       }
       const nc = t.net >= 0 ? 'pos' : 'neg';
       const pct = t.nwPct == null ? ''
@@ -8131,11 +8148,14 @@ function renderDash() {
       const nwTxt = t.nw == null ? '—'
         : (t.nw < 0 ? '−₹' + fmtShort(Math.abs(t.nw)) : '₹' + fmtShort(t.nw));
       const nwClass = (t.nw != null && t.nw < 0) ? ' neg' : '';
+      const money = v => v == null ? '—' : (v < 0 ? '−₹' + fmtShort(Math.abs(v)) : '₹' + fmtShort(v));
       return `<div class="trend-row${cur}"><span class="trend-month">${t.label}</span>`
         + `<span class="trend-in">₹${fmtShort(t.inc)}</span>`
         + `<span class="trend-out">₹${fmtShort(t.exp)}</span>`
         + `<span class="trend-net ${nc}">${t.net>=0?'+':'−'}₹${fmtShort(Math.abs(t.net))}</span>`
-        + `<span class="trend-nw${nwClass}">${nwTxt}${pct}</span></div>`;
+        + `<span class="trend-nw${nwClass}">${nwTxt}${pct}</span>`
+        + `<span class="trend-lt">${money(t.lt)}</span>`
+        + `<span class="trend-tot">${money(t.nw == null || t.lt == null ? null : t.nw + t.lt)}</span></div>`;
     }).join('');
 
   // Top Income Sources / Top Expense Categories cards collapse to their
@@ -9109,6 +9129,7 @@ function buildBackupPayload() {
     accounts: S.accounts,
     transfers: S.transfers,
     nwSnapshots: S.nwSnapshots,
+    ltSnapshots: S.ltSnapshots,
     // The Recently Deleted bin travels with the backup, so a restore onto a
     // fresh device doesn't lose anything that was pending recovery.
     trash: S.trash,
@@ -9275,6 +9296,7 @@ async function applyBackupPayload(payload) {
   S.accounts  = accountsArr;
   S.transfers = transfersArr;
   if (payload.nwSnapshots && typeof payload.nwSnapshots === 'object') S.nwSnapshots = payload.nwSnapshots;
+  if (payload.ltSnapshots && typeof payload.ltSnapshots === 'object') S.ltSnapshots = payload.ltSnapshots;
   // Merge (don't replace) the Recently Deleted bin: a restore shouldn't be
   // able to lose recoverable entries, whichever side they were sitting on.
   // Anything the backup brings back as live is dropped from the bin.
