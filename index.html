@@ -1449,7 +1449,7 @@ select.finput option { background: white; color: var(--ink); }
 /* Monthly trend */
 #d-trend { max-height: 360px; overflow: auto; }
 .trend-row {
-  display: grid; grid-template-columns: 62px 66px 60px 78px 118px 82px 82px; min-width: 580px;
+  display: grid; grid-template-columns: 62px 66px 60px 78px 150px 90px 118px; min-width: 670px;
   gap: 4px; align-items: center; padding: 10px 10px;
   border-bottom: 1px solid var(--divider);
   font-size: 12.5px; font-variant-numeric: tabular-nums;
@@ -2753,7 +2753,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
       <div class="sum-card-head" onclick="toggleSumCard(this)">
         <div>
           <span class="sec-label" style="margin:0">Monthly Trend</span>
-          <div class="sum-card-sub">Net, this FY</div>
+          <div class="sum-card-sub">Total net worth, this FY</div>
         </div>
         <div class="sum-card-right">
           <svg class="sum-spark" id="d-trend-spark" width="72" height="26" viewBox="0 0 72 26"></svg>
@@ -3221,7 +3221,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-03-02';
+const APP_VERSION = '2026-12-03-03';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -8136,7 +8136,7 @@ function renderDash() {
     + `<div class="mc-row mc-dn">${mcDn.join('')}</div></div>`;
 
   document.getElementById('d-trend').innerHTML =
-    `<div class="trend-row trend-head"><span class="trend-month">Month</span><span>In</span><span>Out</span><span>Net</span><span>Net Worth</span><span>Long-term</span><span>Total</span></div>` +
+    `<div class="trend-row trend-head"><span class="trend-month">Month</span><span>In</span><span>Out</span><span>Net</span><span>Active Net Worth</span><span>Long-term</span><span>Total Net Worth</span></div>` +
     trend.map(t => {
       const cur = t.key === curKey ? ' current' : '';
       if (t.inc === 0 && t.exp === 0) {
@@ -8167,12 +8167,12 @@ function renderDash() {
   document.getElementById('d-exp-top-mini').textContent = topCat ? '₹' + fmtShort(topCat[1]) : '₹0';
   document.getElementById('d-exp-top-sub').textContent  = topCat ? escapeHtml(topCat[0]) + ' · top category' : 'No expenses yet';
 
-  // Monthly Trend collapses to a sparkline of the FY's net, so the shape of
-  // the year is visible without opening the month-by-month table.
-  const sparkPts = trend.filter((t, i) => !mcFuture(t, i));
+  // Monthly Trend collapses to a sparkline of the FY's total net worth (active
+  // plus long-term), so the shape of the year is visible without opening the table.
+  const sparkPts = trend.filter((t, i) => !mcFuture(t, i) && t.nw != null && t.lt != null);
   const sparkEl = document.getElementById('d-trend-spark');
   if (sparkPts.length > 1) {
-    const vals = sparkPts.map(t => t.net);
+    const vals = sparkPts.map(t => t.nw + t.lt);
     const lo = Math.min(...vals), hi = Math.max(...vals);
     const span = (hi - lo) || 1;
     const W = 72, H = 26, pad = 3;
@@ -8181,7 +8181,7 @@ function renderDash() {
       const y = pad + (1 - (v - lo) / span) * (H - pad * 2);
       return [x, y];
     });
-    // Each segment reads as its own move: rising net is green, falling net is
+    // Each segment reads as its own move: rising worth is green, falling worth is
     // red — the sparkline says which months improved, not just where the
     // line ended up.
     const segs = pts.slice(1).map((p, i) => {
