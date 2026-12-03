@@ -1449,8 +1449,8 @@ select.finput option { background: white; color: var(--ink); }
 /* Monthly trend */
 #d-trend { max-height: 360px; overflow-y: auto; }
 .trend-row {
-  display: grid; grid-template-columns: 0.95fr 0.82fr 0.82fr 0.95fr 1.65fr;
-  gap: 4px; align-items: center; padding: 10px 14px;
+  display: grid; grid-template-columns: 0.85fr 0.85fr 0.8fr 1.1fr 1.6fr;
+  gap: 4px; align-items: center; padding: 10px 10px;
   border-bottom: 1px solid var(--divider);
   font-size: 12.5px; font-variant-numeric: tabular-nums;
 }
@@ -1465,6 +1465,7 @@ select.finput option { background: white; color: var(--ink); }
 .trend-month { font-weight: 600; color: var(--ink); }
 .trend-in { color: var(--green); }
 .trend-out { color: var(--ink2); }
+.trend-row span { white-space: nowrap; }
 .trend-net.pos { color: var(--green); font-weight: 600; }
 .trend-net.neg { color: var(--red); font-weight: 600; }
 .trend-nw { color: var(--card-networth-ink); font-weight: 600; white-space: nowrap; }
@@ -3218,7 +3219,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-02-24';
+const APP_VERSION = '2026-12-03-01';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
