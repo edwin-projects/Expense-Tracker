@@ -20,6 +20,10 @@ out and reloads, so the next login runs the new build — the PIN screen is the 
 something changed. A network-first service worker (`sw.js`) is the second layer. Do not remove
 either.
 
+Every deploy also bumps `APP_RELEASE` (a plain counter, +1) — it is the **V-pill** ("V83") shown
+under the app title and on the sign-in screen, so you can see at a glance which build a device is on.
+Never ship without it moving.
+
 Keep the two values identical. If `version.json` runs ahead of the deployed `APP_VERSION`,
 clients try to update on every check (a per-session guard stops the reload loop, but it's
 still wrong). An update is deferred while a modal is open, an amount/description is half-typed,
