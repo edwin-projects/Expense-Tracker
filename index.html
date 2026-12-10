@@ -3221,7 +3221,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-03-03';
+const APP_VERSION = '2026-12-10-01';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -7463,10 +7463,9 @@ function cardSplitHTML(groups) {
     if (g.head) html += `<div class="card-split-head">${g.head}</div>`;
     rows.forEach(([name, amt]) => {
       const pct = denom > 0 ? Math.round(amt / denom * 100) : null;
-      const disp = name === 'Both' ? 'Joint' : name;
       const tap = g.link ? ` onclick="setLogPersonFilterGo('${name}','${g.link}','${g.linkType || ''}','${g.anchor || ''}','${g.linkBy || ''}')" style="cursor:pointer"` : '';
       html += `<div class="card-split-row"${tap}>`
-        + `<span class="csr-name ${PCLASS[name] || ''}">${disp}</span>`
+        + `<span class="csr-name ${PCLASS[name] || ''}">${name}</span>`
         + `<span class="csr-val">${amt < 0 ? '−' : ''}₹${fmt(Math.abs(Math.round(amt)))}`
         + (pct != null ? ` <span class="csr-pct">(${pct}%)</span>` : '')
         + `</span></div>`;
@@ -7785,17 +7784,16 @@ function renderDash() {
     tsBox.style.display = 'none';
   }
 
-  // Income split by who received it; Expenses split by who paid (the
-  // "For" split lives in the Expense Breakdown card below)
+  // Income split by who received it; Expenses split by who they were for, not
+  // who paid — paying for Divya makes it Divya's expense, for both makes it Both's.
   const sumBy = (rows, field, name, valFn) => rows.filter(r => r[field] === name).reduce((s,r) => s + Number(valFn(r)), 0);
   // Reimbursement received by a person offsets two things at once:
   //   - their reported income (it's not earnings),
   //   - their reported out-of-pocket (it cancels part of what they paid).
-  // For the Paid-By split we use effAmt on each expense so a linked
-  // reimbursement reduces the actual payer's share precisely (the payer
-  // is the row's paidBy, not necessarily the income's receivedBy).
-  // Unlinked reimbursements fall back to subtracting from the receiver's
-  // own paid total so the split still sums to the netted headline.
+  // For the split we use effAmt on each expense so a linked reimbursement
+  // reduces that expense's own share. Unlinked reimbursements fall back to
+  // subtracting from the receiver's own row so the split still sums to the
+  // netted headline.
   const linkedReimbAmt = inc.filter(i => isReimbursementSource(i.source) && i.reimbursesEntryId != null)
                             .reduce((s,i) => s + Number(i.amount), 0);
   const unlinkedReimbBy = name => sumBy(
@@ -7804,10 +7802,10 @@ function renderDash() {
   );
   const reimbBy = name => sumBy(inc.filter(i => isReimbursementSource(i.source)), 'receivedBy', name, i => i.amount);
   const incByPerson = ['Edwin','Divya'].map(n => [n, sumBy(inc, 'receivedBy', n, i => i.amount) - reimbBy(n)]);
-  const expByPaid   = ['Edwin','Divya'].map(n => [n, sumBy(es, 'paidBy',     n, effAmt)            - unlinkedReimbBy(n)]);
+  const expByFor    = ['Edwin','Divya','Both','AJ'].map(n => [n, sumBy(es, 'forWhom', n, effAmt) - unlinkedReimbBy(n)]);
   document.getElementById('d-cf-income-split').innerHTML = cardSplitHTML([{head:'Earned By', pairs: incByPerson, link:'Income', anchor:'d-cf-income-split'}]);
   document.getElementById('d-cf-expense-split').innerHTML = cardSplitHTML([
-    {head:'Paid By', pairs: expByPaid, link:'Expense', linkBy:'paidBy', anchor:'d-cf-expense-split'}
+    {head:'Spent For', pairs: expByFor, link:'Expense', anchor:'d-cf-expense-split'}
   ]);
 
   // ── Settle Up ──
