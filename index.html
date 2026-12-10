@@ -3221,7 +3221,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-10-01';
+const APP_VERSION = '2026-12-10-02';
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -8668,8 +8668,13 @@ async function delCfgItem(key, i) {
   renderCfg();
 }
 
+// Tiles sitting side by side open and close together, so a row never has one
+// tall tile beside an empty one.
 function toggleStatCard(head) {
-  head.closest('.stat-card').classList.toggle('collapsed');
+  const card = head.closest('.stat-card');
+  const collapse = !card.classList.contains('collapsed');
+  [...card.parentElement.children].filter(c => c.classList.contains('stat-card') && c.classList.contains('collapsible'))
+    .forEach(c => c.classList.toggle('collapsed', collapse));
   syncDashAllBtn();
 }
 
