@@ -3239,10 +3239,13 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-13-05';
+const APP_VERSION = '2026-12-13-06';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 88;
-document.querySelectorAll('.ver-pill').forEach(el => { el.textContent = 'V' + APP_RELEASE; });
+const APP_RELEASE = 89;
+// "V88 · 0.5MB": the release, and the size of the page this build was served as.
+const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
+const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
+document.querySelectorAll('.ver-pill').forEach(el => { el.textContent = 'V' + APP_RELEASE + buildMb; });
 
 // ══════════════════════════════════════════════════
 //  DEFAULT CONFIG — Edit categories here anytime
@@ -8606,7 +8609,7 @@ function renderCfg() {
   });
   renderDailyBackups();
   const vs = document.getElementById('cfg-version');
-  if (vs) vs.textContent = 'Version V' + APP_RELEASE + ' (' + APP_VERSION + ') · tap to check for updates';
+  if (vs) vs.textContent = 'Version V' + APP_RELEASE + buildMb + ' (' + APP_VERSION + ') · tap to check for updates';
   document.getElementById('trash-count').textContent = S.trash.length + ' items';
   syncCfgAllBtn();
 }
