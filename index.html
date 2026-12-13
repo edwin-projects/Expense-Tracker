@@ -2123,6 +2123,18 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .recon-tl.gap { box-shadow: inset 3px 0 0 var(--amber); } .recon-tl.gap b { color: var(--amber); font-weight: 500; }
 .recon-dis { margin-top: 14px; } .recon-dis summary { font-size: 12.5px; color: var(--ink2); cursor: pointer; padding: 4px 2px; }
 .recon-actions2 { margin-top: 10px; font-size: 12.5px; }
+/* Edit modal: two columns, so short fields sit side by side instead of one tall stack. */
+.modal-box { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-content: start; }
+.modal-box > * { grid-column: 1 / -1; }
+.modal-box > .mh { grid-column: auto; min-width: 0; }
+.modal-box > .modal-title { order: 0; margin-bottom: 12px; }
+.modal-box .modal-field { margin-bottom: 10px; }
+.modal-box .modal-pills { gap: 6px; }
+.modal-box .modal-pill { padding: 6px 11px; }
+.acct-line { padding-top: 8px; padding-bottom: 8px; gap: 10px; }
+.acct-line .split-name { min-width: 0; font-size: 13.5px; }
+.acct-line-r { display: flex; align-items: baseline; gap: 8px; flex-shrink: 0; }
+.acct-line .split-amt { font-size: 15px; }
 </style>
 </head>
 <body>
@@ -3075,56 +3087,56 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
       </div>
       <input type="hidden" id="edit-id">
 
-      <div class="modal-field">
+      <div class="modal-field mh" style="order:1">
         <div class="modal-label">Amount (₹)</div>
         <input class="modal-input" id="edit-amount" type="text" inputmode="decimal" oninput="onAmountInput(this)">
       </div>
-      <div class="modal-field edit-only-expense">
+      <div class="modal-field mh edit-only-expense" style="order:3">
         <div class="modal-label">Category</div>
         <select class="modal-input" id="edit-cat"></select>
       </div>
-      <div class="modal-field edit-only-expense">
+      <div class="modal-field mh edit-only-expense" style="order:4">
         <div class="modal-label">Type</div>
         <select class="modal-input" id="edit-type"></select>
       </div>
-      <div class="modal-field edit-only-expense">
+      <div class="modal-field mh edit-only-expense" style="order:5">
         <div class="modal-label">Frequency</div>
         <select class="modal-input" id="edit-freq"></select>
       </div>
-      <div class="modal-field edit-only-income" style="display:none">
+      <div class="modal-field mh edit-only-income" style="order:3;display:none">
         <div class="modal-label">Source</div>
         <select class="modal-input" id="edit-source" onchange="onEditIncomeSourceChange(this.value)"></select>
       </div>
-      <div class="modal-field edit-only-income" id="edit-reimburses-row" style="display:none">
+      <div class="modal-field edit-only-income" id="edit-reimburses-row" style="order:9;display:none">
         <div class="modal-label">Reimburses</div>
         <select class="modal-input" id="edit-reimburses"></select>
       </div>
-      <div class="modal-field edit-only-acct">
+      <div class="modal-field mh edit-only-acct" style="order:6">
         <div class="modal-label">Account</div>
         <select class="modal-input" id="edit-account"></select>
       </div>
-      <div class="modal-field edit-only-transfer" style="display:none">
+      <div class="modal-field mh edit-only-transfer" style="order:7;display:none">
         <div class="modal-label">From Account</div>
         <select class="modal-input" id="edit-from"></select>
       </div>
-      <div class="modal-field edit-only-transfer" style="display:none">
+      <div class="modal-field mh edit-only-transfer" style="order:8;display:none">
         <div class="modal-label">To Account</div>
         <select class="modal-input" id="edit-to"></select>
       </div>
-      <div class="modal-field edit-only-transfer" style="display:none">
+      <div class="modal-field edit-only-transfer" style="order:9;display:none">
         <label class="modal-label" style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0">
           <input type="checkbox" id="edit-settle"> Settlement — repays what one owes the other
         </label>
       </div>
-      <div class="modal-field">
+      <div class="modal-field mh" style="order:2">
         <div class="modal-label">Date</div>
         <input class="modal-input" id="edit-date" type="date">
       </div>
-      <div class="modal-field">
+      <div class="modal-field" style="order:10">
         <div class="modal-label">Description</div>
         <input class="modal-input" id="edit-desc" type="text" placeholder="Brief note…">
       </div>
-      <div class="modal-field edit-only-expense">
+      <div class="modal-field edit-only-expense" style="order:11">
         <div class="modal-label">Expense For</div>
         <div class="modal-pills">
           <div class="modal-pill mp-both" data-mg="for" data-mv="Both" onclick="pickModalPill(this)">Both</div>
@@ -3133,28 +3145,28 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
           <div class="modal-pill mp-aj" data-mg="for" data-mv="AJ" onclick="pickModalPill(this)">AJ</div>
         </div>
       </div>
-      <div class="modal-field edit-only-expense">
+      <div class="modal-field mh edit-only-expense" style="order:12">
         <div class="modal-label">Paid By</div>
         <div class="modal-pills">
           <div class="modal-pill mp-edwin" data-mg="paid" data-mv="Edwin" onclick="pickModalPill(this)">Edwin</div>
           <div class="modal-pill mp-divya" data-mg="paid" data-mv="Divya" onclick="pickModalPill(this)">Divya</div>
         </div>
       </div>
-      <div class="modal-field edit-only-income" style="display:none">
+      <div class="modal-field mh edit-only-income" style="order:12;display:none">
         <div class="modal-label">Received By</div>
         <div class="modal-pills">
           <div class="modal-pill mp-edwin" data-mg="received" data-mv="Edwin" onclick="pickModalPill(this)">Edwin</div>
           <div class="modal-pill mp-divya" data-mg="received" data-mv="Divya" onclick="pickModalPill(this)">Divya</div>
         </div>
       </div>
-      <div class="modal-field edit-only-expense">
+      <div class="modal-field mh edit-only-expense" style="order:13">
         <div class="modal-label">Possible Saving?</div>
         <div class="modal-pills">
           <div class="modal-pill" data-mg="saving" data-mv="Yes" onclick="pickModalPill(this)">Yes</div>
           <div class="modal-pill" data-mg="saving" data-mv="No" onclick="pickModalPill(this)">No</div>
         </div>
       </div>
-      <button class="btn-modal-save" onclick="runSave(this, saveEdit)">Save Changes</button>
+      <button class="btn-modal-save" style="order:20" onclick="runSave(this, saveEdit)">Save Changes</button>
     </div>
   </div>
 
@@ -3229,9 +3241,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-13-02';
+const APP_VERSION = '2026-12-13-03';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 85;
+const APP_RELEASE = 86;
 document.querySelectorAll('.ver-pill').forEach(el => { el.textContent = 'V' + APP_RELEASE; });
 
 // ══════════════════════════════════════════════════
@@ -7907,12 +7919,11 @@ function renderDash() {
             let util = '';
             if (isCC && a.creditLimit > 0) {
               const pct = Math.round(bal / a.creditLimit * 100);
-              util = `<div class="split-util" style="color:${utilColor(pct)}">${pct}% of limit</div>`;
+              util = `<span class="split-util" style="color:${utilColor(pct)}">${pct}%</span>`;
             }
-            return `<div class="split-item" style="padding-left:26px;padding-right:14px;cursor:pointer" onclick="setLogAccountFilter(${a.id})">
-              <div><div class="split-name">${escapeHtml(a.name)}<span class="acct-chip ${ownerClass}">${escapeHtml(a.owner || 'Joint')}</span></div>
-              <div class="split-pct">tap to view transactions</div></div>
-              <div style="text-align:right;flex-shrink:0"><div class="split-amt" style="${isLiab?'color:var(--red)':''}">₹${fmt(Math.round(bal))}</div>${util}</div>
+            return `<div class="split-item acct-line" style="padding-left:26px;padding-right:14px;cursor:pointer" onclick="setLogAccountFilter(${a.id})">
+              <div class="split-name">${escapeHtml(a.name)}<span class="acct-chip ${ownerClass}">${escapeHtml(a.owner || 'Joint')}</span></div>
+              <div class="acct-line-r">${util}<div class="split-amt" style="${isLiab?'color:var(--red)':''}">₹${fmt(Math.round(bal))}</div></div>
             </div>`;
           }).join('');
           // Overall utilization for the Credit Cards group + a sub-line under
