@@ -107,7 +107,7 @@ body {
 }
 /* All numeric values render with tabular widths so columns align. */
 .stat-val, .entry-amount, .split-amt, .acct-row-bal, .acct-row-limit,
-.bar-val, .ltb-amt, .csr-amt, .trend-cell, .trend-nw {
+.bar-val, .ltb-part, .csr-amt, .trend-cell, .trend-nw {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
@@ -666,15 +666,13 @@ select.finput option { background: white; color: var(--ink); }
   text-transform: none; color: var(--ink3);
 }
 #log-total-bar .ltb-label { order: 1; }
-#log-total-bar .ltb-amt { order: 2; }
 #log-total-bar { flex-wrap: wrap; }
 #log-total-bar .ltb-label {
   color: var(--ink3); font-weight: 600; font-size: 9.5px;
   text-transform: uppercase; letter-spacing: 0.17em;
 }
-#log-total-bar .ltb-amt { color: var(--amber); font-weight: 700; font-size: 15px; }
 .ltb-split { order: 2; margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; }
-.ltb-part { display: inline-flex; flex-direction: column; align-items: flex-end; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ltb-part { display: inline-flex; flex-direction: column; align-items: flex-end; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .ltb-pl { font-size: 9.5px; font-weight: 600; letter-spacing: 0.17em; text-transform: uppercase; color: var(--ink3); }
 
 /* ── What is tappable, and what is just a number ──────────────────
@@ -3241,9 +3239,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-13-04';
+const APP_VERSION = '2026-12-13-05';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 87;
+const APP_RELEASE = 88;
 document.querySelectorAll('.ver-pill').forEach(el => { el.textContent = 'V' + APP_RELEASE; });
 
 // ══════════════════════════════════════════════════
@@ -6739,20 +6737,21 @@ function renderLog() {
     const note = nettedOff > 0
       ? `<span class="ltb-note">net of ₹${Math.round(nettedOff).toLocaleString('en-IN')} reimbursed</span>`
       : '';
+    // One labelled hero figure per kind, in that kind's colour.
+      const part = (n, label, color, txt) => n ? `<span class="ltb-part"><span class="ltb-pl">${label}</span><span style="color:${color}">${txt}</span></span>` : '';
     let inner = '';
     if (S.logKind === 'Income') {
-      inner = `<span class="ltb-label">${items.length} income · ${logSortLabel()}</span>${note}<span class="ltb-amt" style="color:var(--green)">+₹${incTotal.toLocaleString('en-IN')}</span>`;
+      inner = `<span class="ltb-label">${items.length} income · ${logSortLabel()}</span>${note}<div class="ltb-split">${part(1, 'Total income', 'var(--green)', '+₹' + incTotal.toLocaleString('en-IN'))}</div>`;
     } else if (S.logKind === 'Expense') {
-      inner = `<span class="ltb-label">${items.length} expense${items.length !== 1 ? 's' : ''} · ${logSortLabel()}</span>${note}<span class="ltb-amt">₹${expTotal.toLocaleString('en-IN')}</span>`;
+      inner = `<span class="ltb-label">${items.length} expense${items.length !== 1 ? 's' : ''} · ${logSortLabel()}</span>${note}<div class="ltb-split">${part(1, 'Total expense', 'var(--red)', '₹' + expTotal.toLocaleString('en-IN'))}</div>`;
     } else if (S.logKind === 'Transfer') {
-      inner = `<span class="ltb-label">${items.length} transfer${items.length !== 1 ? 's' : ''} · ${logSortLabel()}</span>${note}<span class="ltb-amt" style="color:var(--transfer-ink)">₹${xfrTotal.toLocaleString('en-IN')}</span>`;
+      inner = `<span class="ltb-label">${items.length} transfer${items.length !== 1 ? 's' : ''} · ${logSortLabel()}</span>${note}<div class="ltb-split">${part(1, 'Total transfer', 'var(--transfer-ink)', '₹' + xfrTotal.toLocaleString('en-IN'))}</div>`;
     } else {
       // Each kind keeps its own colour and its own total, so a mixed list reads
       // as income, expense and transfer rather than one netted figure.
-      const part = (n, label, color, txt) => n ? `<span class="ltb-part"><span class="ltb-pl">${label}</span><span style="color:${color}">${txt}</span></span>` : '';
-      const split = part(incRows.length, 'Income', 'var(--green)', '+₹' + incTotal.toLocaleString('en-IN'))
-        + part(items.some(x => x._kind === 'expense') ? 1 : 0, 'Expense', 'var(--red)', '₹' + expTotal.toLocaleString('en-IN'))
-        + part(items.some(x => x._kind === 'transfer') ? 1 : 0, 'Transfer', 'var(--transfer-ink)', '₹' + xfrTotal.toLocaleString('en-IN'));
+      const split = part(incRows.length, 'Total income', 'var(--green)', '+₹' + incTotal.toLocaleString('en-IN'))
+        + part(items.some(x => x._kind === 'expense') ? 1 : 0, 'Total expense', 'var(--red)', '₹' + expTotal.toLocaleString('en-IN'))
+        + part(items.some(x => x._kind === 'transfer') ? 1 : 0, 'Total transfer', 'var(--transfer-ink)', '₹' + xfrTotal.toLocaleString('en-IN'));
       inner = `<span class="ltb-label">${items.length} entries · ${logSortLabel()}</span>${note}<div class="ltb-split">${split}</div>`;
     }
     totalBar.innerHTML = inner;
