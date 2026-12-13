@@ -1499,6 +1499,7 @@ select.finput option { background: white; color: var(--ink); }
   display: flex; justify-content: space-between; align-items: center;
   padding: 13px 14px; cursor: pointer; user-select: none;
 }
+.acct-link { cursor: pointer; text-decoration: underline; text-decoration-color: var(--ink3); text-underline-offset: 3px; }
 .acct-group-label { font-size: 14px; font-weight: 600; color: var(--ink); }
 .acct-group-count {
   font-size: 11px; color: var(--ink3); font-weight: 500;
@@ -3222,9 +3223,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-10-03';
+const APP_VERSION = '2026-12-13-01';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 83;
+const APP_RELEASE = 84;
 document.querySelectorAll('.ver-pill').forEach(el => { el.textContent = 'V' + APP_RELEASE; });
 
 // ══════════════════════════════════════════════════
@@ -8787,8 +8788,8 @@ function renderAccountsList() {
     return `
     <div class="acct-row" id="acct-row-${a.id}" data-acct-id="${a.id}">
       <div class="acct-row-main">
-        <div class="acct-row-name">${escapeHtml(a.name)}<span class="acct-chip ${a.isLiability?'liab':''}">${escapeHtml(a.type)}</span><span class="acct-chip ${ownerClass}">${escapeHtml(a.owner || 'Joint')}</span>${a.longTerm ? '<span class="acct-chip longterm">Long-term</span>' : ''}</div>
-        <div class="acct-row-sub">${a.notes ? escapeHtml(a.notes) + ' · ' : ''}opened ${a.openingDate || '—'}</div>
+        <div class="acct-row-name"><span class="acct-link" onclick="setLogAccountFilter(${a.id})">${escapeHtml(a.name)}</span><span class="acct-chip ${a.isLiability?'liab':''}">${escapeHtml(a.type)}</span><span class="acct-chip ${ownerClass}">${escapeHtml(a.owner || 'Joint')}</span>${a.longTerm ? '<span class="acct-chip longterm">Long-term</span>' : ''}</div>
+        <div class="acct-row-sub">${a.notes ? escapeHtml(a.notes) + ' · ' : ''}opened ${a.openingDate ? fmtDate(a.openingDate) : '—'}</div>
         ${isManual ? `
           <div class="acct-mtm">
             <input type="text" inputmode="decimal" oninput="onAmountInput(this)" id="mtm-${a.id}" placeholder="Update value (₹)">
