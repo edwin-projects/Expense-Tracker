@@ -673,8 +673,8 @@ select.finput option { background: white; color: var(--ink); }
   text-transform: uppercase; letter-spacing: 0.17em;
 }
 #log-total-bar .ltb-amt { color: var(--amber); font-weight: 700; font-size: 15px; }
-.ltb-split { flex-basis: 100%; order: 2; display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; }
-.ltb-part { display: inline-flex; flex-direction: column; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ltb-split { order: 2; margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; }
+.ltb-part { display: inline-flex; flex-direction: column; align-items: flex-end; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ltb-pl { font-size: 9.5px; font-weight: 600; letter-spacing: 0.17em; text-transform: uppercase; color: var(--ink3); }
 
 /* ── What is tappable, and what is just a number ──────────────────
@@ -3241,9 +3241,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-13-03';
+const APP_VERSION = '2026-12-13-04';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 86;
+const APP_RELEASE = 87;
 document.querySelectorAll('.ver-pill').forEach(el => { el.textContent = 'V' + APP_RELEASE; });
 
 // ══════════════════════════════════════════════════
@@ -4125,6 +4125,7 @@ function goPage(name, navEl) {
     if (__logEnterAsDrillDown) __logEnterAsDrillDown = false;
     else                       clearAllLogFilters();
     renderLog();
+    window.scrollTo(0, 0);   // always open at the newest entry, not wherever the last page was scrolled to
   }
   if (name === 'dash') renderDash();
   if (name === 'cfg') renderCfg();
