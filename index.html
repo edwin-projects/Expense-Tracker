@@ -1193,7 +1193,6 @@ select.finput option { background: white; color: var(--ink); }
 }
 
 /* ── DASHBOARD ── */
-.period-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
 .dash-range { font-size: 11.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .period-btn {
   padding: 6px 12px;
@@ -2020,8 +2019,6 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .stat-card, .settle-card, .sum-card { background: linear-gradient(160deg, #1a2c24 0%, #121f19 100%); box-shadow: inset 0 0 0 1px var(--border2), var(--shadow); }
 .stat-card.green { background: linear-gradient(160deg, #1b3a2b 0%, #12261d 100%); }
 .stat-card.red { background: linear-gradient(160deg, #3a2420 0%, #241613 100%); }
-.period-btn { box-shadow: inset 0 0 0 1px var(--border2); }
-.period-btn.active { background: var(--grad-gold); color: var(--grad-gold-ink); box-shadow: 0 4px 14px rgba(214,178,90,.3); }
 .stat-card.amber, .stat-card.networth, .stat-card.liab-tint, .stat-card.noness, .stat-card.ess, .stat-card.fun, .stat-card.longterm, .stat-card.deficit, .stat-card.surplus { background: linear-gradient(160deg, #1a2c24 0%, #121f19 100%); }
 /* Snug: tiles stay centred stacks, with just enough air to read. */
 .stat-head, .stat-card.full .stat-head { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1px; }
@@ -2034,12 +2031,8 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .stat-card.full .stat-val { font-size: 24px; }
 .stat-card.networth .stat-val { font-size: 26px; }
 .sec-label { margin: 12px 0 5px 3px; }
-.period-row { gap: 5px; margin: 4px -16px 6px 0; padding-right: 16px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.period-row::-webkit-scrollbar { display: none; }
-.period-btn { flex: none; }
 .sum-paste { margin: 0 0 8px; }
 .sum-paste .sms-paste { padding-bottom: 6px; }
-.period-btn { padding: 5px 11px; font-size: 11.5px; }
 .dash-allrow { margin: 4px 0 6px; }
 .settle-card { padding: 8px 12px 8px; margin: 3px 0 5px; }
 .settle-head { margin-top: 4px; }
@@ -2086,8 +2079,6 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .stat-right, .stat-card.full .stat-right { margin-top: 3px; }
 .stat-val { font-size: 20px; }
 .sec-label { margin: 18px 0 7px 3px; }
-.period-row { gap: 7px; margin: 6px 0 8px; }
-.period-btn { padding: 7px 13px; font-size: 12px; }
 .dash-allrow { margin: 6px 0 10px; }
 #d-bank-card, #d-settle { min-height: 82px; padding: 10px 14px 10px; margin: 4px 0 8px; }
 #d-bank-card .settle-head, #d-settle .settle-head { margin-top: 5px; }
@@ -2137,6 +2128,16 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .acct-line .split-name { min-width: 0; font-size: 13.5px; }
 .acct-line-r { display: flex; align-items: baseline; gap: 8px; flex-shrink: 0; }
 .acct-line .split-amt { font-size: 15px; }
+/* Period picker: one gold pill that opens a short list. */
+.period-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border: none; border-radius: 99px; background: var(--grad-gold); color: var(--grad-gold-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; flex: none; box-shadow: 0 3px 10px rgba(214,178,90,.25); }
+.dash-allrow { gap: 10px; }
+.dash-range { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#period-menu { display: none; flex-direction: column; margin: 0 0 8px; border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border2), var(--shadow); }
+#period-menu.open { display: flex; }
+#period-menu .period-btn { padding: 10px 14px; border-radius: 0; background: none; box-shadow: none; font-size: 13px; text-align: left; border-top: 1px solid var(--divider); }
+#period-menu .period-btn:first-child { border-top: none; }
+#period-menu .period-btn.active { background: none; box-shadow: none; color: var(--amber); font-weight: 600; }
+#period-menu .period-btn.active::after { content: '✓'; float: right; }
 </style>
 </head>
 <body>
@@ -2471,22 +2472,26 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 
   <!-- DASHBOARD PAGE -->
   <div id="page-dash" class="page active">
-    <div class="period-row">
+    <div class="dash-allrow">
+      <button class="period-pill" id="period-pill" onclick="togglePeriodMenu()" aria-haspopup="true">
+        <span id="period-pill-txt">This Month</span>
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="dash-range" id="d-range"></div>
+      <button class="dash-allbtn" id="dash-all-btn" onclick="toggleAllDashCards()">Expand all</button>
+    </div>
+    <div class="period-menu" id="period-menu">
       <div class="period-btn" data-period="today" onclick="setPeriod('today',this)">Today</div>
       <div class="period-btn" data-period="yesterday" onclick="setPeriod('yesterday',this)">Yesterday</div>
       <div class="period-btn" data-period="week" onclick="setPeriod('week',this)">This Week</div>
       <div class="period-btn active" data-period="month" onclick="setPeriod('month',this)">This Month</div>
       <div class="period-btn" data-period="lastmonth" onclick="setPeriod('lastmonth',this)">Last Month</div>
-      <div class="period-btn" data-period="months" id="period-months-btn" onclick="openMonthPicker(this)">Months ▾</div>
+      <div class="period-btn" data-period="months" id="period-months-btn" onclick="openMonthPicker(this)">Pick months…</div>
       <div class="period-btn" data-period="year" onclick="setPeriod('year',this)">FY YTD</div>
       <div class="period-btn" data-period="all" onclick="setPeriod('all',this)">Lifetime</div>
     </div>
     <div id="month-picker" style="display:none">
       <div class="month-grid" id="month-grid"></div>
-    </div>
-    <div class="dash-allrow">
-      <div class="dash-range" id="d-range"></div>
-      <button class="dash-allbtn" id="dash-all-btn" onclick="toggleAllDashCards()">Expand all</button>
     </div>
 
     <div class="fcard sum-paste">
@@ -3252,9 +3257,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-14-01';
+const APP_VERSION = '2026-12-14-02';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 90;
+const APP_RELEASE = 91;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -6960,9 +6965,16 @@ function renderTransferCard(t, q) {
 // ══════════════════════════════════════════════════
 //  DASHBOARD
 // ══════════════════════════════════════════════════
+// The period picker is one gold pill naming the current period; it opens the list.
+function togglePeriodMenu() { document.getElementById('period-menu').classList.toggle('open'); }
+function closePeriodMenu() { document.getElementById('period-menu').classList.remove('open'); }
+document.addEventListener('click', e => {
+  if (!e.target.closest('#period-menu, #period-pill')) closePeriodMenu();
+});
+
 function setPeriod(p, el) {
   S.dashPeriod = p;
-  el.scrollIntoView({ inline: 'center', block: 'nearest' });
+  closePeriodMenu();
   document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('month-picker').style.display = 'none';
@@ -6997,6 +7009,7 @@ function openMonthPicker(el) {
     const now = new Date();
     S.dashMonths = [now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0')];
   }
+  closePeriodMenu();
   document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('month-picker').style.display = 'block';
@@ -7647,7 +7660,9 @@ function renderBankCard() {
 
 function renderDash() {
   renderBankCard();
-  // Date range under the period chips, so the figures say what they cover.
+  // The pill names the active period; the date range beside it says what it covers.
+  document.getElementById('period-pill-txt').textContent = PERIOD_LABELS[S.dashPeriod] || 'This Month';
+  // Date range beside the pill, so the figures say what they cover.
   const rangeEl = document.getElementById('d-range');
   if (rangeEl) {
     let r = getDashRange();
