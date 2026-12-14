@@ -2129,16 +2129,16 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .acct-line-r { display: flex; align-items: baseline; gap: 8px; flex-shrink: 0; }
 .acct-line .split-amt { font-size: 15px; }
 /* Period picker: one gold pill that opens a short list. */
-.period-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border: none; border-radius: 99px; background: var(--grad-gold); color: var(--grad-gold-ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; flex: none; box-shadow: 0 3px 10px rgba(214,178,90,.25); }
+.period-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: none; border-radius: 99px; background: var(--grad-gold); color: var(--grad-gold-ink); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; flex: none; box-shadow: 0 3px 10px rgba(214,178,90,.25); }
 .dash-allrow { gap: 10px; }
 .dash-range { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #period-menu { display: none; flex-direction: column; margin: 0 0 8px; border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border2), var(--shadow); }
 #period-menu.open { display: flex; }
-#period-menu .period-btn { padding: 10px 14px; border-radius: 0; background: none; box-shadow: none; font-size: 13px; text-align: left; border-top: 1px solid var(--divider); }
+#period-menu .period-btn { padding: 8px 14px; border-radius: 0; background: none; box-shadow: none; font-size: 11px; text-align: left; border-top: 1px solid var(--divider); }
 #period-menu .period-btn:first-child { border-top: none; }
 #period-menu .period-btn.active { background: none; box-shadow: none; color: var(--amber); font-weight: 600; }
 #period-menu .period-btn.active::after { content: '✓'; float: right; }
-#period-pill-txt, #period-menu .period-btn { text-transform: uppercase; letter-spacing: 0.06em; }
+#period-pill-txt, #period-menu .period-btn { text-transform: uppercase; letter-spacing: 0.12em; }
 </style>
 </head>
 <body>
@@ -3262,9 +3262,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-14-03';
+const APP_VERSION = '2026-12-14-04';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 92;
+const APP_RELEASE = 93;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -7675,7 +7675,7 @@ function renderDash() {
       const ds = [...S.entries, ...S.income, ...S.transfers].map(x => x.date).filter(Boolean).sort();
       r = ds.length ? { start: ds[0], end: new Date().toISOString().slice(0, 10) } : null;
     }
-    rangeEl.textContent = !r ? '' : (r.start === r.end ? fmtDate(r.start) : fmtDate(r.start) + ' – ' + fmtDate(r.end));
+    rangeEl.textContent = !r ? '' : (r.start === r.end ? fmtDate(r.start) : (r.start.slice(0, 4) === r.end.slice(0, 4) ? fmtDate(r.start).replace(/ \d{4}$/, '') : fmtDate(r.start)) + ' – ' + fmtDate(r.end));
   }
   // Period-over-period comparison — computed once up front and threaded
   // into the cards as they render. Each call to setChip below carries a
