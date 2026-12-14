@@ -2138,6 +2138,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 #period-menu .period-btn:first-child { border-top: none; }
 #period-menu .period-btn.active { background: none; box-shadow: none; color: var(--amber); font-weight: 600; }
 #period-menu .period-btn.active::after { content: '✓'; float: right; }
+#period-pill-txt, #period-menu .period-btn { text-transform: uppercase; letter-spacing: 0.06em; }
 </style>
 </head>
 <body>
@@ -2356,6 +2357,8 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
         <div class="pills">
           <div class="pill p-edwin active" data-g="received" data-v="Edwin" onclick="pickPill(this)">Edwin</div>
           <div class="pill p-divya" data-g="received" data-v="Divya" onclick="pickPill(this)">Divya</div>
+          <div class="pill p-both" data-g="received" data-v="Both" onclick="pickPill(this)">Both</div>
+          <div class="pill p-aj" data-g="received" data-v="AJ" onclick="pickPill(this)">AJ</div>
         </div>
       </div>
     </div>
@@ -3173,6 +3176,8 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
         <div class="modal-pills">
           <div class="modal-pill mp-edwin" data-mg="received" data-mv="Edwin" onclick="pickModalPill(this)">Edwin</div>
           <div class="modal-pill mp-divya" data-mg="received" data-mv="Divya" onclick="pickModalPill(this)">Divya</div>
+          <div class="modal-pill mp-both" data-mg="received" data-mv="Both" onclick="pickModalPill(this)">Both</div>
+          <div class="modal-pill mp-aj" data-mg="received" data-mv="AJ" onclick="pickModalPill(this)">AJ</div>
         </div>
       </div>
       <div class="modal-field mh edit-only-expense" style="order:13">
@@ -3257,9 +3262,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-14-02';
+const APP_VERSION = '2026-12-14-03';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 91;
+const APP_RELEASE = 92;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -7860,7 +7865,7 @@ function renderDash() {
     'receivedBy', name, i => i.amount
   );
   const reimbBy = name => sumBy(inc.filter(i => isReimbursementSource(i.source)), 'receivedBy', name, i => i.amount);
-  const incByPerson = ['Edwin','Divya'].map(n => [n, sumBy(inc, 'receivedBy', n, i => i.amount) - reimbBy(n)]);
+  const incByPerson = ['Edwin','Divya','Both','AJ'].map(n => [n, sumBy(inc, 'receivedBy', n, i => i.amount) - reimbBy(n)]);
   const expByFor    = ['Edwin','Divya','Both','AJ'].map(n => [n, sumBy(es, 'forWhom', n, effAmt) - unlinkedReimbBy(n)]);
   document.getElementById('d-cf-income-split').innerHTML = cardSplitHTML([{head:'Earned By', pairs: incByPerson, link:'Income', anchor:'d-cf-income-split'}]);
   document.getElementById('d-cf-expense-split').innerHTML = cardSplitHTML([
