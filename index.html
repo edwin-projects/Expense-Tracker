@@ -2034,7 +2034,11 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 .stat-card.full .stat-val { font-size: 24px; }
 .stat-card.networth .stat-val { font-size: 26px; }
 .sec-label { margin: 12px 0 5px 3px; }
-.period-row { gap: 5px; margin: 4px 0 6px; }
+.period-row { gap: 5px; margin: 4px -16px 6px 0; padding-right: 16px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.period-row::-webkit-scrollbar { display: none; }
+.period-btn { flex: none; }
+.sum-paste { margin: 0 0 8px; }
+.sum-paste .sms-paste { padding-bottom: 6px; }
 .period-btn { padding: 5px 11px; font-size: 11.5px; }
 .dash-allrow { margin: 4px 0 6px; }
 .settle-card { padding: 8px 12px 8px; margin: 3px 0 5px; }
@@ -2483,6 +2487,15 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
     <div class="dash-allrow">
       <div class="dash-range" id="d-range"></div>
       <button class="dash-allbtn" id="dash-all-btn" onclick="toggleAllDashCards()">Expand all</button>
+    </div>
+
+    <div class="fcard sum-paste">
+      <textarea id="sms-paste-sum" class="sms-paste" rows="1" placeholder="Paste a bank message — it opens the right form"></textarea>
+      <div class="sms-paste-row">
+        <button class="sms-paste-btn" onclick="applyPastedSms()">Read message</button>
+        <button class="sms-paste-btn ghost" onclick="smsClearBoxes()">Clear</button>
+      </div>
+      <div id="sms-hint-sum" class="sms-paste-hint"></div>
     </div>
 
     <div class="settle-card" id="d-bank-card" onclick="this.classList.toggle('open')" style="display:none">
@@ -3239,9 +3252,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-13-06';
+const APP_VERSION = '2026-12-14-01';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 89;
+const APP_RELEASE = 90;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -5274,7 +5287,7 @@ function smsToast(p) {
 // The three entry pages each carry a paste box. Whichever one you use, the
 // message decides where the entry belongs — paste a salary credit into the
 // Expense page and it still lands on Income, filled in.
-const SMS_BOXES = ['sms-paste-exp', 'sms-paste-inc', 'sms-paste-xfer'];
+const SMS_BOXES = ['sms-paste-sum', 'sms-paste-exp', 'sms-paste-inc', 'sms-paste-xfer'];
 const SMS_PAGE_NAV = { expense: 'EXPENSE', income: 'INCOME', transfer: 'TRANSFER' };
 const SMS_PAGE_ID  = { expense: 'add', income: 'income', transfer: 'transfer' };
 
@@ -5288,7 +5301,7 @@ function smsReadBoxes() {
 
 function smsClearBoxes(hintText) {
   SMS_BOXES.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  ['sms-hint-exp','sms-hint-inc','sms-hint-xfer'].forEach(id => {
+  ['sms-hint-sum','sms-hint-exp','sms-hint-inc','sms-hint-xfer'].forEach(id => {
     const el = document.getElementById(id); if (el) el.textContent = hintText || '';
   });
 }
@@ -6949,6 +6962,7 @@ function renderTransferCard(t, q) {
 // ══════════════════════════════════════════════════
 function setPeriod(p, el) {
   S.dashPeriod = p;
+  el.scrollIntoView({ inline: 'center', block: 'nearest' });
   document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('month-picker').style.display = 'none';
