@@ -3262,9 +3262,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-15-01';
+const APP_VERSION = '2026-12-15-02';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 94;
+const APP_RELEASE = 95;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -4240,7 +4240,12 @@ function accountOptionsHTML(placeholder, currentVal) {
   const OWNER_ORDER = ['Edwin', 'Divya', 'AJ', 'Joint'];
   const rank = a => { const i = OWNER_ORDER.indexOf(a.owner || 'Joint'); return i < 0 ? OWNER_ORDER.length : i; };
   const body = types.map(t => {
-    const sorted = [...groups[t]].sort((a,b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    // Credit cards run from least used to most used (share of the limit), so the
+    // card with the most room is always first; every other group is owner, then name.
+    const used = a => a.creditLimit > 0 ? accountBalance(a) / a.creditLimit : Infinity;
+    const sorted = [...groups[t]].sort(t === 'Credit Card'
+      ? (a, b) => (used(a) === used(b) ? 0 : used(a) - used(b)) || a.name.localeCompare(b.name)
+      : (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
     return `<optgroup label="${escapeHtml(ACCOUNT_GROUP_LABELS[t] || t)}">` + sorted.map(optEl).join('') + `</optgroup>`;
   }).join('');
   const archivedGroup = keptArchived
