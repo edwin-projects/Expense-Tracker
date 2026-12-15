@@ -3262,9 +3262,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-14-04';
+const APP_VERSION = '2026-12-15-01';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 93;
+const APP_RELEASE = 94;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -6754,7 +6754,19 @@ function renderLog() {
     const incRows  = items.filter(x => x._kind === 'income');
     const incTotal = incRows.filter(x => !isReimbursementSource(x.source))
       .reduce((s,x) => s + Number(x.amount), 0);
-    const xfrTotal = items.filter(x => x._kind === 'transfer').reduce((s,x) => s + Number(x.amount), 0);
+    // Viewing one account (or one account type), a transfer out of it cancels a transfer
+    // into it, so the figure is the NET moved in (+) or out (−). Money shuffled between two
+    // accounts of the same set counts for nothing. With no account in view it is the plain total.
+    const xfrSet = S.logAccountFilter != null ? new Set([S.logAccountFilter])
+      : S.logAcctTypeFilter ? new Set(S.accounts.filter(a => a.type === S.logAcctTypeFilter).map(a => a.id)) : null;
+    const xfrRows = items.filter(x => x._kind === 'transfer');
+    const xfrNet = xfrRows.reduce((s, x) => {
+      const into = xfrSet && xfrSet.has(x.toAccount), out = xfrSet && xfrSet.has(x.fromAccount);
+      return s + (into && !out ? 1 : out && !into ? -1 : 0) * Number(x.amount);
+    }, 0);
+    const xfrLabel = xfrSet ? 'Net transfer' : 'Total transfer';
+    const xfrTxt = xfrSet ? (xfrNet < 0 ? '−' : '+') + '₹' + Math.abs(xfrNet).toLocaleString('en-IN')
+                          : '₹' + xfrRows.reduce((s, x) => s + Number(x.amount), 0).toLocaleString('en-IN');
     // How much of what is on screen was netted away, so the figure can say
     // why it is smaller than the rows appear to add up to.
     const nettedOff = items.filter(x => x._kind === 'expense')
@@ -6771,13 +6783,13 @@ function renderLog() {
     } else if (S.logKind === 'Expense') {
       inner = `<span class="ltb-label">${items.length} expense${items.length !== 1 ? 's' : ''} · ${logSortLabel()}</span>${note}<div class="ltb-split">${part(1, 'Total expense', 'var(--red)', '₹' + expTotal.toLocaleString('en-IN'))}</div>`;
     } else if (S.logKind === 'Transfer') {
-      inner = `<span class="ltb-label">${items.length} transfer${items.length !== 1 ? 's' : ''} · ${logSortLabel()}</span>${note}<div class="ltb-split">${part(1, 'Total transfer', 'var(--transfer-ink)', '₹' + xfrTotal.toLocaleString('en-IN'))}</div>`;
+      inner = `<span class="ltb-label">${items.length} transfer${items.length !== 1 ? 's' : ''} · ${logSortLabel()}</span>${note}<div class="ltb-split">${part(1, xfrLabel, 'var(--transfer-ink)', xfrTxt)}</div>`;
     } else {
       // Each kind keeps its own colour and its own total, so a mixed list reads
       // as income, expense and transfer rather than one netted figure.
       const split = part(incRows.length, 'Total income', 'var(--green)', '+₹' + incTotal.toLocaleString('en-IN'))
         + part(items.some(x => x._kind === 'expense') ? 1 : 0, 'Total expense', 'var(--red)', '₹' + expTotal.toLocaleString('en-IN'))
-        + part(items.some(x => x._kind === 'transfer') ? 1 : 0, 'Total transfer', 'var(--transfer-ink)', '₹' + xfrTotal.toLocaleString('en-IN'));
+        + part(xfrRows.length ? 1 : 0, xfrLabel, 'var(--transfer-ink)', xfrTxt);
       inner = `<span class="ltb-label">${items.length} entries · ${logSortLabel()}</span>${note}<div class="ltb-split">${split}</div>`;
     }
     totalBar.innerHTML = inner;
