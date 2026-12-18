@@ -2139,6 +2139,15 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 #period-menu .period-btn.active { background: none; box-shadow: none; color: var(--amber); font-weight: 600; }
 #period-menu .period-btn.active::after { content: '✓'; float: right; }
 #period-pill-txt, #period-menu .period-btn { text-transform: uppercase; letter-spacing: 0.12em; }
+.tmp-card { background: linear-gradient(160deg, #1a2c24 0%, #121f19 100%); box-shadow: inset 0 0 0 1px var(--border2); border-radius: 16px; padding: 12px 14px; margin: 4px 0 12px; }
+.tmp-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tmp-sub { font-size: 11.5px; color: var(--ink3); margin-top: 2px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tmp-hero { font-size: 24px; font-weight: 600; color: var(--amber); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+.tmp-row { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; gap: 6px; padding: 6px 0; border-top: 1px solid var(--divider); font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; }
+.tmp-row .tmp-n { text-align: left; color: var(--ink); font-weight: 500; }
+.tmp-row .tmp-o { font-weight: 600; color: var(--amber); }
+.tmp-head { border-top: none; font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink3); padding-top: 0; }
+.tmp-total { font-weight: 600; }
 </style>
 </head>
 <body>
@@ -2469,6 +2478,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
       </button>
     </div>
     <div class="log-active" id="log-active"></div>
+    <div id="log-tmp-panel"></div>
     <div id="log-total-bar" style="display:none"></div>
     <div id="log-list"></div>
   </div>
@@ -3262,9 +3272,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-15-02';
+const APP_VERSION = '2026-12-18-01';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 95;
+const APP_RELEASE = 96;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -6640,6 +6650,35 @@ function clearLogSearch() {
   renderLog();
 }
 
+// A temporary account holds money fronted for someone else (Receivable type). When the Log is
+// showing one, say plainly: what went in and from whose accounts, what came back and to whom,
+// and what is still to get back — whatever the other filters are doing.
+function renderTempPanel() {
+  const box = document.getElementById('log-tmp-panel');
+  const a = S.logAccountFilter != null ? S.accounts.find(x => x.id === S.logAccountFilter) : null;
+  if (!a || a.type !== 'Receivable') { box.innerHTML = ''; return; }
+  const R = n => '₹' + Math.round(Math.abs(n)).toLocaleString('en-IN');
+  const owner = id => ((S.accounts.find(x => x.id === id) || {}).owner) || 'Joint';
+  const who = {};
+  const row = o => who[o] || (who[o] = { put: 0, back: 0 });
+  let putAll = 0, backAll = 0;
+  S.transfers.forEach(t => {
+    if (a.openingDate && (t.date || '') < a.openingDate) return;
+    if (t.toAccount === a.id && t.fromAccount !== a.id)   { row(owner(t.fromAccount)).put  += Number(t.amount); putAll  += Number(t.amount); }
+    if (t.fromAccount === a.id && t.toAccount !== a.id)   { row(owner(t.toAccount)).back += Number(t.amount); backAll += Number(t.amount); }
+  });
+  const owed = accountBalance(a);
+  const rest = owed - (putAll - backAll);   // opening balance and anything paid straight from the account
+  const line = (name, put, back) => `<div class="tmp-row"><span class="tmp-n">${escapeHtml(name)}</span><span>${R(put)}</span><span>${R(back)}</span><span class="tmp-o">${put - back < 0 ? '−' : ''}${R(put - back)}</span></div>`;
+  box.innerHTML = `<div class="tmp-card">
+    <div class="tmp-top"><div><div class="ltb-pl">Still to get back</div><div class="tmp-sub">${escapeHtml(a.name)}</div></div><div class="tmp-hero">${owed < 0 ? '−' : ''}${R(owed)}</div></div>
+    <div class="tmp-row tmp-head"><span class="tmp-n"></span><span>Put in</span><span>Got back</span><span class="tmp-o">Still owed</span></div>
+    ${Object.keys(who).sort().map(o => line(o, who[o].put, who[o].back)).join('')}
+    ${Math.round(rest) ? `<div class="tmp-row"><span class="tmp-n">Opening &amp; other</span><span></span><span></span><span class="tmp-o">${rest < 0 ? '−' : ''}${R(rest)}</span></div>` : ''}
+    <div class="tmp-row tmp-total"><span class="tmp-n">Total</span><span>${R(putAll)}</span><span>${R(backAll)}</span><span class="tmp-o">${owed < 0 ? '−' : ''}${R(owed)}</span></div>
+  </div>`;
+}
+
 function renderLog() {
   renderCategoryBar();
   document.getElementById('log-back-banner').style.display = S.logReturnAnchor ? 'flex' : 'none';
@@ -6658,10 +6697,12 @@ function renderLog() {
   document.getElementById('log-search-input').placeholder =
     trashMode ? 'Search deleted entries…' : 'Search expenses…';
   if (trashMode) {
+    document.getElementById('log-tmp-panel').innerHTML = '';
     renderTrashList();
     return;
   }
 
+  renderTempPanel();
   const list = document.getElementById('log-list');
   const totalBar = document.getElementById('log-total-bar');
 
