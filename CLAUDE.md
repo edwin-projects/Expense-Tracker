@@ -59,6 +59,12 @@ hand-roll `/1000` in a template. Full figures are whole rupees (`Math.round`) â€
 noise at these sizes; the one exception is the SMS reader's hint, which echoes the exact
 amount read out of the message.
 
+## The two phones keep up with each other
+`autoSync()` pulls on returning to the app and every two minutes while it is open, quietly. It waits
+while an entry is half-filled, a modal is open, a field has focus, or Config is showing. Anything that
+changes the books must go through `queueOp()`: it moves `__writes`, which tells a sync already in
+flight to read again rather than overwrite the new entry.
+
 ## The financial year rolls over by itself
 April to March, and every label, filter and default comes from today's date (`fyOf(todayKey())`) â€”
 never type a year into the page or a file name. A year is a period key, `'fy2026'` = April 2026 to

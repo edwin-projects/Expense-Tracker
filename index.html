@@ -3276,9 +3276,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-24-02';
+const APP_VERSION = '2026-12-24-03';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 98;
+const APP_RELEASE = 99;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -3565,7 +3565,10 @@ async function sbFetch(path) {
 // Supabase. If a write fails (offline), the op stays queued and is
 // retried on the next sync / when the device comes back online — so
 // offline edits aren't lost and offline deletes don't reappear.
+let __writes = 0;      // moves with every local change and every upload; see syncNow()
+let __sending = null;  // the op on the wire right now — too late to cancel it
 function queueOp(table, method, id, body) {
+  __writes++;
   // A DELETE for an id that has a pending POST in the queue means the
   // row never landed remotely — so the cleanest 'net effect = nothing'
   // is to drop both ops. This also unsticks the sync queue when the
@@ -3574,8 +3577,8 @@ function queueOp(table, method, id, body) {
   // the head forever and the user's subsequent DELETE never runs.
   // A pending PATCH for the same id is also superseded by a DELETE.
   if (method === 'DELETE') {
-    const hadPost = S.pendingOps.some(op => op.table === table && op.id === id && op.method === 'POST');
-    S.pendingOps = S.pendingOps.filter(op => !(op.table === table && op.id === id && (op.method === 'POST' || op.method === 'PATCH')));
+    const hadPost = S.pendingOps.some(op => op !== __sending && op.table === table && op.id === id && op.method === 'POST');
+    S.pendingOps = S.pendingOps.filter(op => op === __sending || !(op.table === table && op.id === id && (op.method === 'POST' || op.method === 'PATCH')));
     if (hadPost) { saveLocal(); return; }  // POST + DELETE cancel
   }
   // A repeated entry carries its flag inside the description, behind the same
@@ -3650,14 +3653,23 @@ async function sendOp(op) {
 }
 
 // Replay queued ops in order; stop at the first failure to preserve order.
-async function flushPendingOps() {
-  if (!S.sbUrl || !S.sbKey) return;
-  while (S.pendingOps.length) {
-    const ok = await sendOp(S.pendingOps[0]);
-    if (!ok) return;
-    S.pendingOps.shift();
-    saveLocal();
-  }
+// One run at a time: a second caller joins the first, which also sends whatever was added since.
+let __flush = null;
+function flushPendingOps() {
+  // Checked out here: a run with nothing to send would end before __flush was even set.
+  if (!S.sbUrl || !S.sbKey || !S.pendingOps.length) return Promise.resolve();
+  return __flush || (__flush = (async () => {
+    try {
+      while (S.pendingOps.length) {
+        const op = __sending = S.pendingOps[0];
+        const ok = await sendOp(op);
+        if (!ok) return;
+        S.pendingOps = S.pendingOps.filter(o => o !== op);
+        __writes++;
+        saveLocal();
+      }
+    } finally { __sending = null; __flush = null; }
+  })());
 }
 
 // Called after a local mutation: flush the queue and report sync state.
@@ -3685,9 +3697,27 @@ function pushConfig() {
   });
 }
 
-async function syncNow() {
-  setSyncState('syncing');
+// Pulls the other phone's changes in the background: on returning to the app and every two
+// minutes while it is open. Waits while anything is being entered, and on Config, whose
+// fields a redraw would clear.
+let __syncing = false;
+function canAutoSync() {
+  return currentUser && !entryInProgress() && !document.getElementById('page-cfg').classList.contains('active')
+    && !document.activeElement?.matches('input, textarea');
+}
+async function autoSync() {
+  if (__syncing || !S.sbUrl || !S.sbKey || !canAutoSync()) return;
+  __syncing = true;
+  try { await syncNow(true); } finally { __syncing = false; }
+}
+
+// quiet = in the background: no toast, and nothing is redrawn unless something changed.
+async function syncNow(quiet) {
+  if (!quiet) setSyncState('syncing');
   await flushPendingOps();
+  const writes = __writes;
+  const books = () => JSON.stringify([S.entries, S.income, S.accounts, S.transfers, S.trash, S.recon, S.categories, S.incomeSources, S.types, S.frequencies]);
+  const before = quiet && books();
   const [rows, acctRows, incRows, xferRows, cfgRows, delRows, stmtRows] = await Promise.all([
     sbFetch('expenses?select=*&order=date.desc,id.desc'),
     sbFetch('accounts?select=*&order=created_at.asc'),
@@ -3699,6 +3729,10 @@ async function syncNow() {
     sbFetch('deleted_items?select=*&order=deleted_at.desc,id.desc'),
     sbFetch('bank_statements?select=*')
   ]);
+  // Something was saved while the rows were on their way: they may lack it, so read again.
+  if (writes !== __writes) return syncNow(quiet);
+  // Someone began typing meanwhile — leave the screen alone; the next round will catch up.
+  if (quiet && !canAutoSync()) return;
   // When the queue is fully flushed (online), every genuine local record is
   // already on the server — so anything missing from the server was deleted
   // on the other device and should be dropped here too. When offline (queue
@@ -3857,9 +3891,10 @@ async function syncNow() {
     buildSelects();
   }
   if (rows && Array.isArray(rows)) {
+    setSyncState(S.pendingOps.length ? 'offline' : 'online');
+    if (quiet && books() === before) return;
     saveLocal();
-    setSyncState('online');
-    toast('✓ Synced — ' + S.entries.length + ' expenses, ' + S.income.length + ' income, ' + S.transfers.length + ' transfers', 'ok');
+    if (!quiet) toast('✓ Synced — ' + S.entries.length + ' expenses, ' + S.income.length + ' income, ' + S.transfers.length + ' transfers', 'ok');
     if (document.getElementById('page-log').classList.contains('active')) renderLog();
     if (document.getElementById('page-dash').classList.contains('active')) renderDash();
     if (document.getElementById('page-cfg').classList.contains('active')) renderCfg();
@@ -9560,6 +9595,7 @@ async function applyBackupPayload(payload) {
     transfer: new Set(S.transfers.map(t => t.id)),
   };
   S.trash = S.trash.filter(t => !(liveNow[t.kind] && liveNow[t.kind].has(t.itemId)));
+  __writes++;
   S.pendingOps = []; // a full restore supersedes any queued incremental ops
   saveLocal();
   buildSelects();
@@ -10128,17 +10164,18 @@ const UPDATE_NOTICE_KEY = 'de_update_notice';  // localStorage — survives the 
 // Never yank the page out from under someone mid-entry. An update can wait
 // for the next foreground or the next 2-minute check; losing a half-typed
 // entry can't be undone.
+// An open modal or picker, or anything already filled in on the three entry forms
+// (expense f-*, income i-*, transfer t-*).
+function entryInProgress() {
+  return !!document.querySelector('.modal-overlay.show, .picker-overlay.show')
+    || ['f-amount','f-desc','f-cat','f-type','f-freq','i-amount','i-desc','i-source','t-amount','t-desc']
+      .some(id => document.getElementById(id).value.trim());
+}
+
 function updateIsSafeNow() {
   // Not signed in yet → nothing to lose, always safe.
   if (!currentUser) return true;
-  // An open modal or picker means an edit is in progress.
-  if (document.querySelector('.modal-overlay.show, .picker-overlay.show')) return false;
-  // Any amount/description the user has started typing, on any of the three
-  // entry forms (expense f-*, income i-*, transfer t-*).
-  const inProgress = ['f-amount','f-desc','i-amount','i-desc','t-amount','t-desc']
-    .map(id => document.getElementById(id))
-    .some(el => el && el.value && el.value.trim());
-  if (inProgress) return false;
+  if (entryInProgress()) return false;
   // Don't reload on top of writes that haven't reached Supabase yet. They're
   // persisted in localStorage and would survive, but flushing first keeps the
   // ordering simple and means the new build starts from a clean queue.
@@ -10245,12 +10282,14 @@ function startUpdateWatch() {
     applyPendingUpdateIfSafe();
     checkForUpdate();
     if (currentUser && ensureDailySnapshot()) renderDailyBackups();
+    autoSync();
   });
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     rollDay();
     applyPendingUpdateIfSafe();
     checkForUpdate();
+    autoSync();
   }, 120000);
 }
 
