@@ -51,22 +51,27 @@ headers = {
 
 
 def fetch(path):
-    """GET a Supabase REST endpoint; return [] if the table doesn't exist."""
-    r = requests.get(f'{SUPABASE_URL}/rest/v1/{path}', headers=headers, timeout=30)
-    if r.status_code == 404:
-        return []
-    r.raise_for_status()
-    return r.json()
+    """GET a whole table in pages (Supabase caps one response); [] if it doesn't exist."""
+    rows = []
+    while True:
+        r = requests.get(f'{SUPABASE_URL}/rest/v1/{path}&limit=1000&offset={len(rows)}', headers=headers, timeout=30)
+        if r.status_code == 404:
+            return []
+        r.raise_for_status()
+        page = r.json()
+        rows += page
+        if not page:
+            return rows
 
 
 # ── 1. Fetch all tables ───────────────────────────────────────────────────────
-expense_rows  = fetch('expenses?select=*&order=date.desc')
-income_rows   = fetch('income?select=*&order=date.desc')
+expense_rows  = fetch('expenses?select=*&order=date.desc,id.desc')
+income_rows   = fetch('income?select=*&order=date.desc,id.desc')
 account_rows  = fetch('accounts?select=*&order=created_at.asc')
-transfer_rows = fetch('transfers?select=*&order=date.desc')
+transfer_rows = fetch('transfers?select=*&order=date.desc,id.desc')
 # Optional table behind the app's Recently Deleted bin. Absent → [] , so the
 # backup simply carries no bin (fetch() already treats 404 that way).
-deleted_rows  = fetch('deleted_items?select=*&order=deleted_at.desc')
+deleted_rows  = fetch('deleted_items?select=*&order=deleted_at.desc,id.desc')
 
 # ── 2. Map Supabase columns → app format ──────────────────────────────────────
 entries = [{

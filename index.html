@@ -3272,9 +3272,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-18-01';
+const APP_VERSION = '2026-12-24-01';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 96;
+const APP_RELEASE = 97;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -3517,27 +3517,41 @@ function saveLocal() {
   // Store credentials in dedicated keys so they never get wiped
   if (S.sbUrl) localStorage.setItem('de_sb_url', S.sbUrl);
   if (S.sbKey) localStorage.setItem('de_sb_key', S.sbKey);
-  localStorage.setItem(LS_KEY, JSON.stringify(S));
+  // When the device is full, the oldest daily backup makes way for the live data.
+  for (;;) {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(S)); return; }
+    catch (e) {
+      const kept = loadDailyBackups();
+      if (!kept.length) throw e;
+      if (kept.length > 1) saveDailyBackups(kept.slice(0, -1));
+      else localStorage.removeItem(DAILY_KEY);
+    }
+  }
 }
 
 // ══════════════════════════════════════════════════
 //  SUPABASE
 // ══════════════════════════════════════════════════
-async function sbFetch(path, opts={}) {
+// Reads a whole table, a page at a time. Supabase caps one response at 1,000 rows, and
+// syncNow() treats what comes back as the complete list — so an unpaged read would quietly
+// drop the oldest entries once a table outgrew the cap. Any failed page fails the read.
+async function sbFetch(path) {
   if (!S.sbUrl || !S.sbKey) return null;
   try {
-    const res = await fetch(S.sbUrl + '/rest/v1/' + path, {
-      headers: {
-        'apikey': S.sbKey,
-        'Authorization': 'Bearer ' + S.sbKey,
-        'Content-Type': 'application/json',
-        'Prefer': opts.prefer || ''
-      },
-      ...opts
-    });
-    if (!res.ok) return null;
-    if (opts.method === 'POST') return true;
-    return await res.json();
+    const rows = [];
+    for (;;) {
+      const res = await fetch(`${S.sbUrl}/rest/v1/${path}&limit=1000&offset=${rows.length}`, {
+        headers: { apikey: S.sbKey, Authorization: 'Bearer ' + S.sbKey, Prefer: 'count=exact' }
+      });
+      if (!res.ok) return null;
+      const page = await res.json();
+      rows.push(...page);
+      const total = Number((res.headers.get('content-range') || '').split('/')[1]);
+      if (!page.length || (total ? rows.length >= total : page.length < 1000)) break;
+    }
+    // An entry added mid-read shifts the pages and can repeat a row.
+    const seen = new Set();
+    return rows.filter(r => r.id == null || (!seen.has(r.id) && seen.add(r.id)));
   } catch(e) { return null; }
 }
 
@@ -3670,14 +3684,14 @@ async function syncNow() {
   setSyncState('syncing');
   await flushPendingOps();
   const [rows, acctRows, incRows, xferRows, cfgRows, delRows, stmtRows] = await Promise.all([
-    sbFetch('expenses?select=*&order=date.desc'),
+    sbFetch('expenses?select=*&order=date.desc,id.desc'),
     sbFetch('accounts?select=*&order=created_at.asc'),
-    sbFetch('income?select=*&order=date.desc'),
-    sbFetch('transfers?select=*&order=date.desc'),
+    sbFetch('income?select=*&order=date.desc,id.desc'),
+    sbFetch('transfers?select=*&order=date.desc,id.desc'),
     sbFetch('app_config?select=*'),
     // Optional table — returns null if it hasn't been created, in which case
     // the bin simply stays device-local (see the migration note above).
-    sbFetch('deleted_items?select=*&order=deleted_at.desc'),
+    sbFetch('deleted_items?select=*&order=deleted_at.desc,id.desc'),
     sbFetch('bank_statements?select=*')
   ]);
   // When the queue is fully flushed (online), every genuine local record is
