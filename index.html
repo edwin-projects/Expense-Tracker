@@ -1209,6 +1209,7 @@ select.finput option { background: white; color: var(--ink); }
 }
 .period-btn.active { font-weight: 600; }
 #month-picker { margin: 0 0 8px; }
+.month-fy { grid-column: 1 / -1; font-size: 11px; color: var(--ink3); margin-top: 4px; }
 .month-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .month-chip {
   text-align: center; padding: 8px 0; border-radius: 9px;
@@ -2157,7 +2158,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 ════════════════════════════════════════ -->
 <div id="setup-screen">
   <div class="setup-logo">D & E</div>
-  <div class="setup-sub">Family Finance · FY 2026–27 <span class="ver-pill"></span></div>
+  <div class="setup-sub">Family Finance · <span class="fy-now"></span> <span class="ver-pill"></span></div>
 
   <!-- Step 1: Supabase config (first run only) -->
   <div class="setup-card" id="setup-step-db" style="display:none">
@@ -2222,7 +2223,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
   <div class="topbar">
     <div class="topbar-left">
       <div class="topbar-title">D & E</div>
-      <div class="topbar-sub">FY 2026–27 <span class="ver-pill"></span></div>
+      <div class="topbar-sub"><span class="fy-now"></span> <span class="ver-pill"></span></div>
     </div>
     <div class="topbar-right">
       <div class="sync-btn" onclick="syncNow()">
@@ -2500,7 +2501,6 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
       <div class="period-btn active" data-period="month" onclick="setPeriod('month',this)">This Month</div>
       <div class="period-btn" data-period="lastmonth" onclick="setPeriod('lastmonth',this)">Last Month</div>
       <div class="period-btn" data-period="months" id="period-months-btn" onclick="openMonthPicker(this)">Pick months…</div>
-      <div class="period-btn" data-period="year" onclick="setPeriod('year',this)">FY YTD</div>
       <div class="period-btn" data-period="all" onclick="setPeriod('all',this)">Lifetime</div>
     </div>
     <div id="month-picker" style="display:none">
@@ -2802,7 +2802,7 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
       <div class="sum-card-head" onclick="toggleSumCard(this)">
         <div>
           <span class="sec-label" style="margin:0">Monthly Trend</span>
-          <div class="sum-card-sub">Total net worth, this FY</div>
+          <div class="sum-card-sub" id="d-trend-sub"></div>
         </div>
         <div class="sum-card-right">
           <svg class="sum-spark" id="d-trend-spark" width="72" height="26" viewBox="0 0 72 26"></svg>
@@ -3041,6 +3041,10 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
         <span class="cfg-chevron">▾</span>
       </div>
       <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
+        <span class="flabel">Year to export</span>
+        <div class="pills chip-row" data-inline-for="x-fy"></div>
+        <select class="finput" id="x-fy" data-inline="pending"></select>
+        <div style="font-size:11.5px;color:var(--ink3);line-height:1.55">Accounts for a finished year show their 31 March balance. Investments, assets and loans use the latest value entered.</div>
         <button class="btn-save-cfg" style="width:100%;background:var(--ink);color:var(--btn-dark-text);border:none" onclick="runSave(this, exportXLSX, 'Exporting…')">⬇ Export Expenses (.xlsx)</button>
         <button class="btn-save-cfg" style="width:100%;background:var(--bg);color:var(--ink);border:1.5px solid var(--border2);margin-top:0" onclick="runSave(this, exportGSheet, 'Exporting…')">↗ Expenses for Google Sheets</button>
         <button class="btn-save-cfg" style="width:100%;background:var(--bg);color:var(--green);border:1.5px solid var(--green);margin-top:0" onclick="runSave(this, exportIncomeCSV, 'Exporting…')">⬇ Export Income (.csv)</button>
@@ -3272,9 +3276,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-24-01';
+const APP_VERSION = '2026-12-24-02';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 97;
+const APP_RELEASE = 98;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -3486,6 +3490,7 @@ function loadLocal() {
   // Trend recomputes against the corrected balances instead of showing a
   // step change this month that never happened. Nothing typed is lost —
   // these are derived figures the app fills in by itself.
+  if (!S.snapLedger || typeof S.snapLedger !== 'object') S.snapLedger = {};
   // Rev 3: long-term worth is snapshotted beside it, so both restart together
   // and a month's two figures always come from the same moment.
   if (S.nwSnapshotsRev !== 3) {
@@ -4363,12 +4368,12 @@ function jumpToConfigAdd(target) {
 
 function renderIncomeForm() {
   buildSelects();
-  document.getElementById('i-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('i-date').value = todayKey();
 }
 
 function renderTransferForm() {
   buildSelects();
-  document.getElementById('t-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('t-date').value = todayKey();
 }
 
 function pickPill(el) {
@@ -4396,7 +4401,7 @@ function onPickAccount(acctIdRaw, pillGroup) {
 }
 
 function setDefaultDate() {
-  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('f-date').value = todayKey();
 }
 
 // Runs a save handler with the button disabled + showing a busy label (e.g.
@@ -4438,6 +4443,7 @@ async function submitExpense() {
   if (!freq) return toast('Select frequency', 'err');
   if (!date) return toast('Select a date', 'err');
   if (!account) return toast('Pick an account', 'err');
+  if (!confirmOtherFy(date)) return;
 
   const entry = {
     id: newId(),
@@ -4510,6 +4516,7 @@ async function submitIncome() {
   if (isReimbursementSource(source) && !reimburses) {
     return toast('Pick the expense this reimburses', 'err');
   }
+  if (!confirmOtherFy(date)) return;
 
   const entry = {
     id: newId(),
@@ -4548,7 +4555,7 @@ function resetIncomeForm() {
   document.getElementById('i-source').value = '';
   document.getElementById('i-desc').value = '';
   document.getElementById('i-account').value = accountStillExists(S.lastAccountInc) ? String(S.lastAccountInc) : '';
-  document.getElementById('i-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('i-date').value = todayKey();
   document.querySelectorAll('.pill[data-g="received"]').forEach(p => p.classList.toggle('active', p.dataset.v === (currentUser || 'Edwin')));
   // Source is blank → reimburses picker is irrelevant. Hide + clear.
   const rRow = document.getElementById('i-reimburses-row');
@@ -4558,8 +4565,8 @@ function resetIncomeForm() {
 }
 
 async function deleteIncome(id) {
-  if (!confirm('Delete this income entry?\n\nIt moves to Recently Deleted in the Log and can be restored.')) return;
   const rec = S.income.find(i => i.id === id);
+  if (!confirm('Delete this income entry?' + otherFyNote(rec) + '\n\nIt moves to Recently Deleted in the Log and can be restored.')) return;
   if (rec) trashRecord('income', rec);
   S.income = S.income.filter(i => i.id !== id);
   queueOp('income', 'DELETE', id);
@@ -4607,6 +4614,8 @@ async function submitTransfer() {
       return toast('A settlement must move between Edwin\u2019s and Divya\u2019s accounts', 'err');
     }
   }
+
+  if (!confirmOtherFy(date)) return;
 
   const xfer = {
     id: newId(),
@@ -4661,13 +4670,13 @@ function resetTransferForm() {
   document.getElementById('t-from').value = accountStillExists(S.lastTransferFrom) ? String(S.lastTransferFrom) : '';
   document.getElementById('t-to').value   = accountStillExists(S.lastTransferTo)   ? String(S.lastTransferTo)   : '';
   document.getElementById('t-desc').value = '';
-  document.getElementById('t-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('t-date').value = todayKey();
   setTransferKind('Transfer');
 }
 
 async function deleteTransfer(id) {
-  if (!confirm('Delete this transfer?\n\nIt moves to Recently Deleted in the Log and can be restored.')) return;
   const rec = S.transfers.find(t => t.id === id);
+  if (!confirm('Delete this transfer?' + otherFyNote(rec) + '\n\nIt moves to Recently Deleted in the Log and can be restored.')) return;
   if (rec) trashRecord('transfer', rec);
   S.transfers = S.transfers.filter(t => t.id !== id);
   queueOp('transfers', 'DELETE', id);
@@ -5883,7 +5892,7 @@ function activeLogFilters() {
   }
   if (S.logMonth !== 'all')    out.push({ label: logMonthLabel(S.logMonth), clear: "clearOneLogFilter('month')" });
   if (S.logSearch)             out.push({ label: `Search “${S.logSearch}”`, clear: 'clearLogSearch()' });
-  if (S.logPeriod !== 'all')   out.push({ label: PERIOD_LABELS[S.logPeriod] || S.logPeriod, clear: 'clearLogPeriodFilter()' });
+  if (S.logPeriod !== 'all')   out.push({ label: periodLabel(S.logPeriod), clear: 'clearLogPeriodFilter()' });
   return out;
 }
 
@@ -5969,6 +5978,7 @@ function pickLogFilter(which, val) {
   // A named month and a drill-down period are two answers to the same
   // question, so picking one drops the other rather than intersecting them.
   if (which === 'month')  { S.logMonth = val; if (val !== 'all') S.logPeriod = 'all'; }
+  if (which === 'fy')     { S.logPeriod = val; S.logMonth = 'all'; }
   if (which === 'type')     S.logType = val;
   if (which === 'category') S.logCategoryFilter = val;
   if (which === 'addedBy')  S.logAddedBy = val;
@@ -6017,6 +6027,9 @@ function renderLogSheet(mode) {
     + group('Kind', 'kind',
         [['All','All'], ['Expense','Expense'], ['Income','Income'], ['Transfer','Transfer'], ['Deleted', binLabel]],
         S.logKind)
+    + group('Financial year', 'fy',
+        [['all','All years'], ...fyList().map(fy => [fy, fyLabel(fy)])],
+        S.logPeriod)
     + group('Month', 'month',
         [['all','All time'], ...logMonthsList().map(k => [k, logMonthLabel(k)])],
         S.logMonth, true)
@@ -6450,6 +6463,7 @@ async function saveEdit() {
   const date = document.getElementById('edit-date').value;
   const acctRaw = document.getElementById('edit-account').value;
   const account = acctRaw ? Number(acctRaw) : null;
+  if (!date) return toast('Select a date', 'err');
 
   if (kind === 'transfer') {
     const idx = S.transfers.findIndex(x => x.id === id);
@@ -6460,6 +6474,7 @@ async function saveEdit() {
     if (!amount || amount <= 0) return toast('Enter a valid amount', 'err');
     if (!fromRaw || !toRaw)     return toast('Pick both accounts', 'err');
     if (fromRaw === toRaw)      return toast('From and To must be different', 'err');
+    if (!confirmOtherFy(date, S.transfers[idx].date)) return;
     const updated = {
       ...S.transfers[idx],
       amount,
@@ -6502,6 +6517,7 @@ async function saveEdit() {
     if (isReimbursementSource(newSource) && !reimburses) {
       return toast('Pick the expense this reimburses', 'err');
     }
+    if (!confirmOtherFy(date, S.income[idx].date)) return;
     const updated = {
       ...S.income[idx],
       amount,
@@ -6535,6 +6551,7 @@ async function saveEdit() {
   const amount = parseAmount(document.getElementById('edit-amount').value);
   if (!amount || amount <= 0) return toast('Enter a valid amount', 'err');
   if (!account) return toast('Pick an account', 'err');
+  if (!confirmOtherFy(date, S.entries[idx].date)) return;
   const updated = {
     ...S.entries[idx],
     amount,
@@ -6565,8 +6582,8 @@ async function saveEdit() {
 }
 
 async function deleteEntry(id) {
-  if (!confirm('Delete this entry?\n\nIt moves to Recently Deleted in the Log and can be restored.')) return;
   const rec = S.entries.find(e => e.id === id);
+  if (!confirm('Delete this entry?' + otherFyNote(rec) + '\n\nIt moves to Recently Deleted in the Log and can be restored.')) return;
   // Remember which reimbursement income pointed here before the links are
   // cleared, so a restore can re-establish exactly those tags.
   const links = S.income.filter(i => i.reimbursesEntryId === id).map(i => i.id);
@@ -6601,7 +6618,7 @@ async function deleteEntry(id) {
 async function repeatEntry(id) {
   const e = S.entries.find(x => x.id === id);
   if (!e) return;
-  const date = new Date().toISOString().split('T')[0];
+  const date = todayKey();
   const clone = { ...e, id: newId(), date, month: date.slice(0,7), addedBy: currentUser, repeated: true };
   S.entries.unshift(clone);
   queueOp('expenses', 'POST', clone.id, {
@@ -6619,7 +6636,7 @@ async function repeatEntry(id) {
 async function repeatIncome(id) {
   const i = S.income.find(x => x.id === id);
   if (!i) return;
-  const date = new Date().toISOString().split('T')[0];
+  const date = todayKey();
   const clone = { ...i, id: newId(), date, month: date.slice(0,7), addedBy: currentUser, repeated: true };
   S.income.unshift(clone);
   queueOp('income', 'POST', clone.id, {
@@ -6638,7 +6655,7 @@ async function repeatIncome(id) {
 async function repeatTransfer(id) {
   const t = S.transfers.find(x => x.id === id);
   if (!t) return;
-  const date = new Date().toISOString().split('T')[0];
+  const date = todayKey();
   const clone = { ...t, id: newId(), date, month: date.slice(0,7), addedBy: currentUser, repeated: true };
   S.transfers.unshift(clone);
   queueOp('transfers', 'POST', clone.id, {
@@ -7043,7 +7060,14 @@ function renderTransferCard(t, q) {
 //  DASHBOARD
 // ══════════════════════════════════════════════════
 // The period picker is one gold pill naming the current period; it opens the list.
-function togglePeriodMenu() { document.getElementById('period-menu').classList.toggle('open'); }
+function togglePeriodMenu() {
+  const menu = document.getElementById('period-menu');
+  // The financial years are listed on opening, so a new one appears by itself.
+  menu.querySelectorAll('[data-period^="fy"]').forEach(b => b.remove());
+  document.getElementById('period-months-btn').insertAdjacentHTML('afterend', fyList().map(fy =>
+    `<div class="period-btn${S.dashPeriod === fy ? ' active' : ''}" data-period="${fy}" onclick="setPeriod('${fy}',this)">${fyLabel(fy)}</div>`).join(''));
+  menu.classList.toggle('open');
+}
 function closePeriodMenu() { document.getElementById('period-menu').classList.remove('open'); }
 document.addEventListener('click', e => {
   if (!e.target.closest('#period-menu, #period-pill')) closePeriodMenu();
@@ -7058,25 +7082,17 @@ function setPeriod(p, el) {
   renderDash();
 }
 
-// The 12 FY months (April → March) for the multi-month picker.
-function fyMonthsList() {
-  const fy = fyStartYear(new Date());
-  const arr = [];
-  for (let k = 0; k < 12; k++) {
-    const d = new Date(fy, 3 + k, 1);
-    arr.push({
-      key: d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'),
-      label: d.toLocaleDateString('en-IN', { month: 'short' }),
-    });
-  }
-  return arr;
-}
-
+// Month chips for the multi-month picker, grouped by financial year: all twelve of the
+// current one, and of earlier years the months that hold entries.
 function buildMonthChips() {
   const grid = document.getElementById('month-grid');
   if (!grid) return;
-  grid.innerHTML = fyMonthsList().map(m =>
-    `<div class="month-chip${S.dashMonths.includes(m.key) ? ' sel' : ''}" onclick="toggleMonthChip('${m.key}')">${m.label}</div>`
+  const used = new Set([...logMonthsList(), ...S.dashMonths]);
+  const years = fyList();
+  grid.innerHTML = years.map(fy =>
+    (years.length > 1 ? `<div class="month-fy">${fyLabel(fy)}</div>` : '')
+    + fyMonths(fy).filter(k => fy === years[0] || used.has(k)).map(k =>
+      `<div class="month-chip${S.dashMonths.includes(k) ? ' sel' : ''}" onclick="toggleMonthChip('${k}')">${logMonthLabel(k).split(' ')[0]}</div>`).join('')
   ).join('');
 }
 
@@ -7124,13 +7140,65 @@ function toggleMonthChip(key) {
   renderDash();
 }
 
-// Indian financial year: April–March. The FY is identified by the
-// calendar year in which its April falls.
-function fyStartYear(d) { return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; }
+// ── Financial year (April–March) ──
+// Everything about the year comes from here and from today's date, so 1 April needs no
+// release. A year is a period key — 'fy2026' is April 2026 to March 2027 — and works
+// anywhere a period does (Summary, Log drill-down, export).
+function fyOf(date)    { const [y, m] = date.split('-').map(Number); return 'fy' + (m >= 4 ? y : y - 1); }
+function isFy(p)       { return /^fy\d{4}$/.test(p); }
+function fyYear(fy)    { return Number(fy.slice(2)); }
+function fyStart(fy)   { return fyYear(fy) + '-04-01'; }
+function fyEnd(fy)     { return (fyYear(fy) + 1) + '-03-31'; }
+function fyLabel(fy)   { return `FY ${fyYear(fy)}–${String(fyYear(fy) + 1).slice(2)}`; }
+function fyMonths(fy)  { return Array.from({ length: 12 }, (_, k) => monthKeyAt(fyYear(fy), 3 + k)); }
+function monthKeyAt(y, m) { const d = new Date(y, m, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+
+// The current year, then every earlier one that holds entries, newest first.
+function fyList() {
+  const cur = fyOf(todayKey());
+  return [...new Set([cur, ...logMonthsList().map(fyOf).filter(fy => fy < cur)])];
+}
+
+// The year the chart and Monthly Trend show: the one the chosen period falls in.
+function viewFy() {
+  const r = S.dashPeriod === 'all' ? null : getDashRange();
+  return fyOf(r ? r.end : todayKey());
+}
+
+function periodLabel(p) { return isFy(p) ? fyLabel(p) : (PERIOD_LABELS[p] || 'This Month'); }
+
+// Saving an entry dated outside the current financial year asks first: late March bills
+// are normal in April, a mistyped year is not. Pass the old date too when editing.
+function confirmOtherFy(...dates) {
+  const other = dates.find(d => d && fyOf(d) !== fyOf(todayKey()));
+  return !other || confirm(`This is dated ${longDate(other)}, in ${fyLabel(fyOf(other))}.\n\nThe current year is ${fyLabel(fyOf(todayKey()))}. Save anyway?`);
+}
+
+// The same warning as a line for a delete, which already asks.
+function otherFyNote(rec) {
+  return rec && rec.date && fyOf(rec.date) !== fyOf(todayKey())
+    ? `\n\nIt is dated ${longDate(rec.date)}, in ${fyLabel(fyOf(rec.date))}, not the current year.` : '';
+}
+
+// The app left open past midnight: move everything that says "today" on to the new day.
+let __today = todayKey();
+function rollDay() {
+  const day = todayKey();
+  if (day === __today) return;
+  ['f-date', 'i-date', 't-date'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el.value === __today) el.value = day;
+  });
+  __today = day;
+  showFy();
+  if (document.getElementById('page-dash').classList.contains('active')) renderDash();
+}
+function showFy() { document.querySelectorAll('.fy-now').forEach(el => { el.textContent = fyLabel(fyOf(todayKey())); }); }
 
 function inPeriod(dateStr, period = S.dashPeriod) {
   if (period === 'all') return true;
   if (!dateStr) return false;
+  if (isFy(period)) return dateStr >= fyStart(period) && dateStr <= fyEnd(period);
   if (period === 'months') return S.dashMonths.includes(dateStr.slice(0,7));
   const now = new Date();
   const d = new Date(dateStr + 'T00:00:00');
@@ -7138,7 +7206,6 @@ function inPeriod(dateStr, period = S.dashPeriod) {
     const r = getDashRange(period);
     return dateStr >= r.start && dateStr <= r.end;
   }
-  if (period === 'year')    return fyStartYear(d) === fyStartYear(now);
   if (period === 'month')   return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
   if (period === 'lastmonth') {
     const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -7147,7 +7214,7 @@ function inPeriod(dateStr, period = S.dashPeriod) {
   return true;
 }
 
-const PERIOD_LABELS = { month: 'This Month', lastmonth: 'Last Month', months: 'Selected Months', year: 'FY YTD', today: 'Today', yesterday: 'Yesterday', week: 'This Week', all: 'Lifetime' };
+const PERIOD_LABELS = { month: 'This Month', lastmonth: 'Last Month', months: 'Selected Months', today: 'Today', yesterday: 'Yesterday', week: 'This Week', all: 'Lifetime' };
 
 // ── Period-over-period comparison ─────────────────────────────────────
 // Returns the date range covered by the active dashboard filter, capped at
@@ -7171,10 +7238,7 @@ function getDashRange(periodArg) {
     const end = new Date(now.getFullYear(), now.getMonth(), 0);
     return { start: ymd(lm), end: ymd(end) };
   }
-  if (period === 'year') {
-    const start = new Date(fyStartYear(now), 3, 1);
-    return { start: ymd(start), end: ymd(now) };
-  }
+  if (isFy(period)) return { start: fyStart(period), end: fyEnd(period) < ymd(now) ? fyEnd(period) : ymd(now) };
   if (period === 'months') {
     const ms = (S.dashMonths || []).slice().sort();
     if (!ms.length) return null;
@@ -7194,7 +7258,7 @@ function getDashRange(periodArg) {
 // running period to the FULL closing of the previous comparable period.
 //   'month'     → MTD vs last calendar month (full)
 //   'lastmonth' → last month (full) vs month before (full)
-//   'year'      → FY-to-date vs prior FY (full)
+//   'fy2027'    → the year so far vs the same dates a year earlier; a finished year vs the full one before
 //   'months'    → N selected months vs prior N months (full)
 function getPriorRange() {
   const cur = getDashRange();
@@ -7223,11 +7287,10 @@ function getPriorRange() {
     const sD = new Date(cur.start + 'T00:00:00');
     return fullMonthBefore(sD.getFullYear(), sD.getMonth());
   }
-  if (S.dashPeriod === 'year') {
-    const sD = new Date(cur.start + 'T00:00:00');
-    const ps = new Date(sD.getFullYear() - 1, 3, 1);   // prior FY: April 1
-    const pe = new Date(sD.getFullYear(),     2, 31);  // prior FY: March 31 (year before April)
-    return { start: ymd(ps), end: ymd(pe) };
+  if (isFy(S.dashPeriod)) {
+    const [y, m, d] = cur.end.split('-').map(Number);
+    const lastDay = new Date(y - 1, m, 0).getDate();   // 29 February → 28
+    return { start: fyStart('fy' + (fyYear(S.dashPeriod) - 1)), end: ymd(new Date(y - 1, m - 1, Math.min(d, lastDay))) };
   }
   if (S.dashPeriod === 'months') {
     const n = (S.dashMonths || []).length || 1;
@@ -7305,7 +7368,7 @@ function rangeLabel(start, end) {
     return `${mon(s)} ${yy(s)} – ${mon(e)} ${yy(e)}`;
   }
   if (sameMonth) return `${mon(s)} ${s.getDate()}–${e.getDate()}`;
-  return `${mon(s)} ${s.getDate()} – ${mon(e)} ${e.getDate()}`;
+  return `${mon(s)} ${s.getDate()} – ${mon(e)} ${e.getDate()} ${yy(e)}`;
 }
 
 // Compact inline delta — used inside breakdown rows (Spent/Invested/Savings
@@ -7556,25 +7619,46 @@ function longTermAsOf(dateStr) {
     .reduce((s, a) => s + accountBalance(a, dateStr) * (a.isLiability ? -1 : 1), 0);
 }
 
-// Freezes active net worth at the end of each completed month, so the
-// Monthly Trend can show real month-over-month change. Once a month is
-// snapshotted the value is fixed (manually-valued accounts like FDs are
-// frozen at first capture; transaction-driven accounts are exact).
-function ensureMonthlySnapshots() {
-  const now = new Date();
+// The part of a month-end's worth that comes from dated movements rather than from a value
+// typed in by hand. An account opened later than the date had none.
+function ledgerAsOf(ds, longTerm) {
+  return Math.round(S.accounts
+    .filter(a => !!a.longTerm === longTerm && !(a.openingDate > ds))
+    .reduce((s, a) => {
+      const typed = MANUAL_VALUE_TYPES.has(a.type) ? Number(a.currentValue ?? a.openingBalance ?? 0) : 0;
+      return s + (accountBalance(a, ds) - typed) * (a.isLiability ? -1 : 1);
+    }, 0));
+}
+
+// Freezes net worth at the end of each completed month, so the Monthly Trend can show real
+// month-over-month change: typed-in values (FDs, property) stay as they were when captured.
+// Entries do not freeze — a March bill entered in April still corrects the 31 March closing,
+// by however much the ledger behind that month has moved since (S.snapLedger).
+function ensureMonthlySnapshots(fy) {
+  // Before the first sync there is nothing to value; freezing now would record zeros.
+  if (!S.accounts.length) return;
+  const cur = todayKey().slice(0, 7);
+  const [y, m] = cur.split('-').map(Number);
+  // The last 14 months, plus the year in view with the March before it.
+  const keys = new Set([fyYear(fy) + '-03', ...fyMonths(fy), ...Array.from({ length: 14 }, (_, k) => monthKeyAt(y, m - 2 - k))]);
   let changed = false;
-  // Snapshot the 14 months up to last month (covers the FY plus a baseline).
-  for (let k = 1; k <= 14; k++) {
-    const m = new Date(now.getFullYear(), now.getMonth() - k, 1);
-    const key = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0');
-    if (S.nwSnapshots[key] == null || S.ltSnapshots[key] == null) {
-      const lastDay = new Date(m.getFullYear(), m.getMonth() + 1, 0);
-      const ds = lastDay.getFullYear() + '-' + String(lastDay.getMonth()+1).padStart(2,'0') + '-' + String(lastDay.getDate()).padStart(2,'0');
+  keys.forEach(key => {
+    if (key >= cur) return;
+    const [ky, km] = key.split('-').map(Number);
+    const ds = key + '-' + new Date(ky, km, 0).getDate();
+    const led = [ledgerAsOf(ds, false), ledgerAsOf(ds, true)];
+    const was = S.snapLedger[key];
+    if (S.nwSnapshots[key] == null || S.ltSnapshots[key] == null || (!S.nwSnapshots[key] && !S.ltSnapshots[key])) {
       S.nwSnapshots[key] = Math.round(netWorthAsOf(ds));
       S.ltSnapshots[key] = Math.round(longTermAsOf(ds));
-      changed = true;
+    } else if (was) {
+      if (was[0] === led[0] && was[1] === led[1]) return;
+      S.nwSnapshots[key] += led[0] - was[0];
+      S.ltSnapshots[key] += led[1] - was[1];
     }
-  }
+    S.snapLedger[key] = led;
+    changed = true;
+  });
   if (changed) saveLocal();
 }
 
@@ -7738,23 +7822,28 @@ function renderBankCard() {
 function renderDash() {
   renderBankCard();
   // The pill names the active period; the date range beside it says what it covers.
-  document.getElementById('period-pill-txt').textContent = PERIOD_LABELS[S.dashPeriod] || 'This Month';
+  document.getElementById('period-pill-txt').textContent = periodLabel(S.dashPeriod);
   // Date range beside the pill, so the figures say what they cover.
   const rangeEl = document.getElementById('d-range');
   if (rangeEl) {
     let r = getDashRange();
     if (!r && S.dashPeriod === 'all') {
       const ds = [...S.entries, ...S.income, ...S.transfers].map(x => x.date).filter(Boolean).sort();
-      r = ds.length ? { start: ds[0], end: new Date().toISOString().slice(0, 10) } : null;
+      r = ds.length ? { start: ds[0], end: todayKey() } : null;
     }
     rangeEl.textContent = !r ? '' : (r.start === r.end ? fmtDate(r.start) : (r.start.slice(0, 4) === r.end.slice(0, 4) ? fmtDate(r.start).replace(/ \d{4}$/, '') : fmtDate(r.start)) + ' – ' + fmtDate(r.end));
+    // The pill already names a financial year; repeating it here would not fit.
+    if (isFy(S.dashPeriod)) rangeEl.textContent = rangeEl.textContent.replace(/ \d{4}/g, '');
   }
   // Period-over-period comparison — computed once up front and threaded
   // into the cards as they render. Each call to setChip below carries a
   // polarity hint ('up-good' = more is better, 'up-bad' = less is better)
   // so the chip colours sentiment, not raw direction.
   const priorRange = getPriorRange();
-  const prior      = priorRange ? aggregatesInRange(priorRange.start, priorRange.end) : null;
+  // Nothing to compare with when the earlier period is before the first entry in the books.
+  const firstMonth = logMonthsList().pop();
+  const prior      = priorRange && firstMonth && priorRange.end.slice(0, 7) >= firstMonth
+                       ? aggregatesInRange(priorRange.start, priorRange.end) : null;
   const priorLbl   = priorRange ? rangeLabel(priorRange.start, priorRange.end) : '';
   const setChip = (id, curr, polarity, prevKey) => {
     setStatChip(id, curr, prior ? prior[prevKey] : null, polarity, priorLbl);
@@ -7963,8 +8052,11 @@ function renderDash() {
   document.getElementById('d-networth').textContent = (nw >= 0 ? '₹' : '−₹') + fmt(Math.abs(Math.round(nw)));
   document.getElementById('d-networth-sub').textContent = active.length ? `Across ${activeAccts.length} active accounts` : 'Add accounts in Config to start';
   // Net worth chip compares to the end of the prior window, not aggregates.
-  const priorNw = priorRange ? netWorthAsOf(priorRange.end) : null;
-  setStatChip('d-networth-chip', nw, priorNw, 'up-good', priorLbl);
+  // For the current financial year that is its opening, 31 March; today's worth says
+  // nothing about a finished year, so there it shows none.
+  const nwBase = isFy(S.dashPeriod) ? (S.dashPeriod === fyOf(todayKey()) ? fyEnd('fy' + (fyYear(S.dashPeriod) - 1)) : null)
+                                    : priorRange && priorRange.end;
+  setStatChip('d-networth-chip', nw, nwBase ? netWorthAsOf(nwBase) : null, 'up-good', isFy(S.dashPeriod) ? '31 Mar' : priorLbl);
   document.getElementById('d-assets').textContent = '₹' + fmt(Math.round(assetsTotal));
   document.getElementById('d-assets-sub').textContent = activeAccts.filter(a => !a.isLiability).length + ' accounts';
   document.getElementById('d-liab').textContent = '₹' + fmt(Math.round(liabTotal));
@@ -8175,16 +8267,14 @@ function renderDash() {
         </div>`).join('') + barTotalHTML('Total income', srcSum, srcSorted.length, Object.keys(srcTot).length, true)
     : '<div style="color:var(--ink3);text-align:center;padding:20px 0;font-size:13px">No income for this period</div>';
 
-  // ── Monthly trend (all 12 months of the current financial year) ──
-  const tNow = new Date();
-  const fyY = fyStartYear(tNow);
-  const curKey = tNow.getFullYear() + '-' + String(tNow.getMonth()+1).padStart(2,'0');
+  // ── Monthly trend (all 12 months of the financial year in view) ──
+  const fyV = viewFy();
+  const curKey = todayKey().slice(0, 7);
   const trend = [];
-  let curIdx = 11;
-  for (let k = 0; k < 12; k++) {
-    const d = new Date(fyY, 3 + k, 1); // April (FY start) through March
-    const key = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
-    const label = d.toLocaleDateString('en-IN', { month:'short', year:'2-digit' });
+  // Months before curIdx are closed; a finished year is closed throughout.
+  let curIdx = 12;
+  fyMonths(fyV).forEach((key, k) => {
+    const label = new Date(key + '-01T00:00:00').toLocaleDateString('en-IN', { month:'short', year:'2-digit' });
     const monthInc = S.income.filter(i => (i.date||'').slice(0,7) === key);
     const monthEs  = S.entries.filter(e => (e.date||'').slice(0,7) === key);
     const mReimb   = monthInc.filter(i => isReimbursementSource(i.source)).reduce((s,i)=>s+Number(i.amount),0);
@@ -8198,12 +8288,11 @@ function renderDash() {
     const mExp = monthEs.reduce((s,e)=>s+effAmt(e),0);
     if (key === curKey) curIdx = k;
     trend.push({ label, key, inc:mInc, exp:mExp, net:mInc-mExp });
-  }
+  });
   // Net worth per month: a frozen month-end snapshot for each completed
   // month, today's live figure for the current month.
-  ensureMonthlySnapshots();
-  const baseD = new Date(fyY, 2, 1); // March — baseline for April's % change
-  const baselineKey = baseD.getFullYear() + '-' + String(baseD.getMonth()+1).padStart(2,'0');
+  ensureMonthlySnapshots(fyV);
+  const baselineKey = fyYear(fyV) + '-03'; // March — baseline for April's % change
   trend.forEach((t, i) => {
     t.nw = i < curIdx ? S.nwSnapshots[t.key]
          : i === curIdx ? Math.round(nw)
@@ -8257,7 +8346,7 @@ function renderDash() {
   });
   document.getElementById('d-mchart').innerHTML =
       `<div class="mc-head"><span class="mc-title">Income &amp; expenses</span>`
-    + `<span class="mc-fy">FY ${fyY}–${String(fyY + 1).slice(2)}</span></div>`
+    + `<span class="mc-fy">${fyLabel(fyV)}</span></div>`
     + `<div class="mc-total"><span class="mc-amt inc">₹${fmtShort(mcInc, 1)}</span>`
     + `<span class="mc-cap">in</span>`
     + `<span class="mc-amt exp">₹${fmtShort(mcExp, 1)}</span><span class="mc-cap">out</span>`
@@ -8268,6 +8357,7 @@ function renderDash() {
     + `<div class="mc-zero"></div>`
     + `<div class="mc-row mc-dn">${mcDn.join('')}</div></div>`;
 
+  document.getElementById('d-trend-sub').textContent = `Total net worth, ${fyLabel(fyV)}`;
   document.getElementById('d-trend').innerHTML =
     `<div class="trend-row trend-head"><span class="trend-month">Month</span><span>In</span><span>Out</span><span>Net</span><span>Active Net Worth</span><span>Long-term</span><span>Total Net Worth</span></div>` +
     trend.map(t => {
@@ -8713,6 +8803,10 @@ function renderCfg() {
     const inp = document.getElementById('pin-set-' + w);
     if (inp) inp.placeholder = S.pins[w] ? 'Tap to change' : 'Tap to set';
   });
+  const xfy = document.getElementById('x-fy'), xWas = xfy.value;
+  xfy.innerHTML = '<option value="all">All years</option>' + fyList().map(fy => `<option value="${fy}">${fyLabel(fy)}</option>`).join('');
+  xfy.value = xWas || 'all';
+  enhanceInlineChips(xfy);
   renderDailyBackups();
   const vs = document.getElementById('cfg-version');
   if (vs) vs.textContent = 'Version V' + APP_RELEASE + buildMb + ' (' + APP_VERSION + ') · tap to check for updates';
@@ -8982,7 +9076,7 @@ function openAccountEditor(id) {
   document.getElementById('acct-type').value         = a ? a.type : 'Bank';
   document.getElementById('acct-owner').value        = a ? (a.owner || 'Joint') : (currentUser || 'Joint');
   document.getElementById('acct-opening').value      = a ? formatIndianNumber(a.openingBalance) : '';
-  document.getElementById('acct-opening-date').value = a ? (a.openingDate || '') : new Date().toISOString().split('T')[0];
+  document.getElementById('acct-opening-date').value = a ? (a.openingDate || '') : todayKey();
   document.getElementById('acct-current').value      = a && a.currentValue != null ? formatIndianNumber(a.currentValue) : '';
   document.getElementById('acct-limit').value        = a && a.creditLimit != null ? formatIndianNumber(a.creditLimit) : '';
   document.getElementById('acct-notes').value        = a ? (a.notes || '') : '';
@@ -9143,29 +9237,42 @@ async function updateAccountValue(id) {
 // ══════════════════════════════════════════════════
 //  EXPORT
 // ══════════════════════════════════════════════════
-function exportXLSX() {
-  const headers = ['Date','Amount (INR)','Category','Type','Frequency','For Whom','Paid By','Possible Saving','Description','Added By','Month'];
-  const rows = S.entries.map(e => [
-    e.date, e.amount, e.category, e.type, e.freq,
-    e.forWhom, e.paidBy, e.saving,
-    '"' + (e.desc||'').replace(/"/g,'""') + '"',
-    e.addedBy, e.month
-  ].join(','));
-  const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-  dl(new Blob([csv], {type:'application/vnd.ms-excel;charset=utf-8'}), 'DE_Finance_FY27.xlsx');
+// The year picked above the export buttons: 'all' or a financial year.
+function exportFy() { return document.getElementById('x-fy').value || 'all'; }
+function exportName(what, ext) {
+  const fy = exportFy();
+  return `DE_Finance_${what}_${isFy(fy) ? fyLabel(fy).replace(' ', '').replace('–', '-') : 'All'}.${ext}`;
+}
+const csvText = s => '"' + String(s || '').replace(/"/g, '""') + '"';
+
+const EXPENSE_HEADERS = ['Date','Amount (INR)','Category','Type','Frequency','For Whom','Paid By','Possible Saving','Description','Added By','Month','Financial Year'];
+function expenseRows() {
+  return S.entries.filter(e => inPeriod(e.date, exportFy())).map(e => [
+    e.date, e.amount, e.category, e.type, e.freq, e.forWhom, e.paidBy, e.saving, e.desc || '',
+    e.addedBy, e.month, e.date ? fyLabel(fyOf(e.date)) : '']);
+}
+
+async function exportXLSX() {
+  let X;
+  try { X = await reconSheetJs(); }
+  catch { return toast('Excel export needs a connection — the Google Sheets one works offline', 'err'); }
+  const rows = expenseRows();
+  const ws = X.utils.aoa_to_sheet([EXPENSE_HEADERS, ...rows]);
+  // Real dates and amounts, so Excel can sort and add them; grouping is Indian.
+  rows.forEach((r, i) => {
+    if (r[0]) ws['A' + (i + 2)] = { t: 'n', v: Date.parse(r[0]) / 86400000 + 25569, z: 'd mmmm yyyy' };
+    ws['B' + (i + 2)].z = '[>=10000000]##\\,##\\,##\\,##0.00;[>=100000]##\\,##\\,##0.00;##,##0.00';
+  });
+  ws['!cols'] = EXPENSE_HEADERS.map((h, i) => ({ wch: [18, 16, 22, 15, 12, 10, 10, 15, 34, 10, 10, 15][i] }));
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, ws, 'Expenses');
+  dl(new Blob([X.write(wb, { type: 'array', bookType: 'xlsx' })]), exportName('Expenses', 'xlsx'));
   toast('Excel file downloading…', 'ok');
 }
 
 function exportGSheet() {
-  const headers = ['Date','Amount (INR)','Category','Type','Frequency','For Whom','Paid By','Possible Saving','Description','Added By','Month'];
-  const rows = S.entries.map(e => [
-    e.date, e.amount, e.category, e.type, e.freq,
-    e.forWhom, e.paidBy, e.saving,
-    '"' + (e.desc||'').replace(/"/g,'""') + '"',
-    e.addedBy, e.month
-  ].join(','));
-  const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-  dl(new Blob([csv], {type:'text/csv'}), 'DE_Finance_FY27_GSheet.csv');
+  const csv = '\uFEFF' + [EXPENSE_HEADERS.join(','), ...expenseRows().map(r => { r[8] = csvText(r[8]); return r.join(','); })].join('\n');
+  dl(new Blob([csv], {type:'text/csv'}), exportName('Expenses', 'csv'));
   toast('CSV downloaded — import into Google Sheets via File → Import', 'ok');
 }
 
@@ -9268,6 +9375,7 @@ function buildBackupPayload() {
     transfers: S.transfers,
     nwSnapshots: S.nwSnapshots,
     ltSnapshots: S.ltSnapshots,
+    snapLedger: S.snapLedger,
     // The Recently Deleted bin travels with the backup, so a restore onto a
     // fresh device doesn't lose anything that was pending recovery.
     trash: S.trash,
@@ -9275,7 +9383,7 @@ function buildBackupPayload() {
 }
 
 function backupFileName() {
-  return `de-finance-backup-${new Date().toISOString().slice(0,10)}.json`;
+  return `de-finance-backup-${todayKey()}.json`;
 }
 
 function exportBackup() {
@@ -9287,32 +9395,35 @@ function exportIncomeCSV() {
   // Reimbursement linkage shown as a column so a re-import or external
   // analysis can reconstruct the netting. Value is the linked expense
   // entry id (matches the id column of an expense row in the expenses CSV).
-  const headers = ['Date','Amount (INR)','Source','Received By','Account','Description','Reimburses Entry','Added By','Month'];
+  const headers = ['Date','Amount (INR)','Source','Received By','Account','Description','Reimburses Entry','Added By','Month','Financial Year'];
   const acctName = id => (S.accounts.find(a => a.id === id) || {}).name || '';
-  const rows = S.income.map(i => [
+  const rows = S.income.filter(i => inPeriod(i.date, exportFy())).map(i => [
     i.date, i.amount, i.source, i.receivedBy, acctName(i.account),
-    '"' + (i.desc || '').replace(/"/g,'""') + '"',
+    csvText(i.desc),
     i.reimbursesEntryId ?? '',
-    i.addedBy, i.month
+    i.addedBy, i.month, i.date ? fyLabel(fyOf(i.date)) : ''
   ].join(','));
   const csv = '﻿' + [headers.join(','), ...rows].join('\n');
-  dl(new Blob([csv], {type:'text/csv'}), 'DE_Finance_Income.csv');
+  dl(new Blob([csv], {type:'text/csv'}), exportName('Income', 'csv'));
   toast('Income CSV downloaded', 'ok');
 }
 
 function exportAccountsCSV() {
-  const headers = ['Name','Type','Is Liability','Opening Balance','Opening Date','Current Value','Computed Balance','Currency','Notes','Archived'];
+  // A finished year reports each balance as it closed on 31 March.
+  const fy = exportFy();
+  const asOf = isFy(fy) && fyEnd(fy) < todayKey() ? fyEnd(fy) : todayKey();
+  const headers = ['Name','Type','Is Liability','Opening Balance','Opening Date','Current Value',`Balance on ${longDate(asOf)}`,'Currency','Notes','Archived'];
   const rows = S.accounts.map(a => [
-    '"' + a.name.replace(/"/g,'""') + '"',
+    csvText(a.name),
     a.type, a.isLiability ? 'Yes' : 'No',
     a.openingBalance, a.openingDate || '',
-    a.currentValue ?? '', Math.round(accountBalance(a)),
+    a.currentValue ?? '', a.openingDate > asOf ? '' : Math.round(accountBalance(a, asOf)),
     a.currency || 'INR',
-    '"' + (a.notes || '').replace(/"/g,'""') + '"',
+    csvText(a.notes),
     a.archived ? 'Yes' : 'No'
   ].join(','));
   const csv = '﻿' + [headers.join(','), ...rows].join('\n');
-  dl(new Blob([csv], {type:'text/csv'}), 'DE_Finance_Accounts.csv');
+  dl(new Blob([csv], {type:'text/csv'}), exportName('Accounts', 'csv'));
   toast('Accounts CSV downloaded', 'ok');
 }
 
@@ -9435,6 +9546,7 @@ async function applyBackupPayload(payload) {
   S.transfers = transfersArr;
   if (payload.nwSnapshots && typeof payload.nwSnapshots === 'object') S.nwSnapshots = payload.nwSnapshots;
   if (payload.ltSnapshots && typeof payload.ltSnapshots === 'object') S.ltSnapshots = payload.ltSnapshots;
+  S.snapLedger = payload.snapLedger || {};
   // Merge (don't replace) the Recently Deleted bin: a restore shouldn't be
   // able to lose recoverable entries, whichever side they were sitting on.
   // Anything the backup brings back as live is dropped from the bin.
@@ -9613,6 +9725,11 @@ document.addEventListener('focusout', e => {
 function fmtDate(s) {
   if (!s) return '';
   return new Date(s + 'T00:00:00').toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'});
+}
+
+// 31 March 2027 — for messages, where there is room to spell it out.
+function longDate(s) {
+  return new Date(s + 'T00:00:00').toLocaleDateString('en-IN', {day:'numeric',month:'long',year:'numeric'});
 }
 
 function toast(msg, type='') {
@@ -10124,12 +10241,14 @@ function startUpdateWatch() {
   // Returning to the app is the natural moment to pick up a new build.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    rollDay();
     applyPendingUpdateIfSafe();
     checkForUpdate();
     if (currentUser && ensureDailySnapshot()) renderDailyBackups();
   });
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
+    rollDay();
     applyPendingUpdateIfSafe();
     checkForUpdate();
   }, 120000);
@@ -10144,6 +10263,7 @@ window.addEventListener('online', () => {
     if (S.sbUrl && S.sbKey && !S.pendingOps.length) setSyncState('online');
   });
 });
+showFy();
 initSetup();
 startUpdateWatch();
 </script>

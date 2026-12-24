@@ -59,6 +59,19 @@ hand-roll `/1000` in a template. Full figures are whole rupees (`Math.round`) �
 noise at these sizes; the one exception is the SMS reader's hint, which echoes the exact
 amount read out of the message.
 
+## The financial year rolls over by itself
+April to March, and every label, filter and default comes from today's date (`fyOf(todayKey())`) —
+never type a year into the page or a file name. A year is a period key, `'fy2026'` = April 2026 to
+March 2027, valid anywhere a period is. "Today" is `todayKey()` (local), never `toISOString()`,
+which is still yesterday until 5:30 am in India. `rollDay()` covers an app left open past midnight.
+- Nothing is closed or re-opened on 1 April: balances, Settle Up and the Log run straight on.
+- The year so far compares with the same dates a year earlier; a finished year with the full one before.
+- Saving, editing or deleting an entry outside the current year asks first (`confirmOtherFy()`), never blocks.
+  A restore from the bin does not ask.
+- The Log opens on all years. The chart and Monthly Trend follow the year of the chosen period.
+- Month-end net worth freezes typed-in values only; a late entry still corrects its month (`S.snapLedger`).
+- Reads from Supabase go through `sbFetch()`, which pages: one response stops at 1,000 rows.
+
 ## The SMS reader learns from corrections
 Three maps in `S`, all written at save time from what the user actually chose, all beating the
 built-in guesses: `smsCards` (card last-4 → account), `smsPayees` (NEFT remitter → income
