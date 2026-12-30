@@ -3276,9 +3276,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-24-03';
+const APP_VERSION = '2026-12-30-01';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 99;
+const APP_RELEASE = 100;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -7487,21 +7487,15 @@ function populateReimbursesPicker(selId, paidByPref, currentValue) {
   const sel = document.getElementById(selId);
   if (!sel) return;
   const fmtINR = n => '₹' + fmt(Math.round(Number(n) || 0));
-  const within = (e, days) => {
-    if (!e.date) return false;
-    const d = new Date(e.date + 'T00:00:00');
-    return (Date.now() - d.getTime()) <= days * 86400000;
-  };
-  const recent = (S.entries || [])
-    .filter(e => within(e, 120))
+  // Every expense is offered, not just recent ones: a reimbursement can arrive months
+  // later, and the search box narrows a long list. Same payer first, then newest.
+  const recent = [...(S.entries || [])]
     .sort((a, b) => {
-      // Same-payer first, then most recent.
       const ap = a.paidBy === paidByPref ? 0 : 1;
       const bp = b.paidBy === paidByPref ? 0 : 1;
       if (ap !== bp) return ap - bp;
       return (b.date || '').localeCompare(a.date || '');
-    })
-    .slice(0, 40);
+    });
   // Make sure the currently-linked entry is in the list even if older than
   // the 120-day window or paid by someone else.
   if (currentValue && !recent.find(e => e.id === currentValue)) {
