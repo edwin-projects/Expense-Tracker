@@ -3276,9 +3276,9 @@ body { background: radial-gradient(120% 50% at 50% 0%, #17281f 0%, var(--bg) 62%
 // login is on the fresh build. Keep the two values identical — if version.json
 // runs ahead of the deployed APP_VERSION, clients try to update on every
 // check (the per-session guard stops the loop, but it's still wrong).
-const APP_VERSION = '2026-12-30-01';
+const APP_VERSION = '2026-12-30-02';
 // Release number shown as the V-pill in the header and on the sign-in screen. +1 on every deploy.
-const APP_RELEASE = 100;
+const APP_RELEASE = 101;
 // "V88 · 0.5MB": the release, and the size of the page this build was served as.
 const buildBytes = (performance.getEntriesByType('navigation')[0] || {}).decodedBodySize || 0;
 const buildMb = buildBytes ? ' · ' + (buildBytes / 1048576).toFixed(1) + 'MB' : '';
@@ -4304,12 +4304,7 @@ function accountOptionsHTML(placeholder, currentVal) {
   const OWNER_ORDER = ['Edwin', 'Divya', 'AJ', 'Joint'];
   const rank = a => { const i = OWNER_ORDER.indexOf(a.owner || 'Joint'); return i < 0 ? OWNER_ORDER.length : i; };
   const body = types.map(t => {
-    // Credit cards run from least used to most used (share of the limit), so the
-    // card with the most room is always first; every other group is owner, then name.
-    const used = a => a.creditLimit > 0 ? accountBalance(a) / a.creditLimit : Infinity;
-    const sorted = [...groups[t]].sort(t === 'Credit Card'
-      ? (a, b) => (used(a) === used(b) ? 0 : used(a) - used(b)) || a.name.localeCompare(b.name)
-      : (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    const sorted = [...groups[t]].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
     return `<optgroup label="${escapeHtml(ACCOUNT_GROUP_LABELS[t] || t)}">` + sorted.map(optEl).join('') + `</optgroup>`;
   }).join('');
   const archivedGroup = keptArchived
@@ -4325,9 +4320,7 @@ function buildSelects() {
   const addOpt = label => `<option value="__add__">＋ Add new ${label}…</option>`;
 
   const cat = document.getElementById('f-cat');
-  const freq = S.entries.reduce((m, e) => { m[e.category] = (m[e.category] || 0) + 1; return m; }, {});
-  const sorted = [...S.categories].sort((a, b) => (freq[b] || 0) - (freq[a] || 0));
-  cat.innerHTML = '<option value="">Select…</option>' + sorted.map(c => `<option>${c}</option>`).join('') + addOpt('category');
+  cat.innerHTML = '<option value="">Select…</option>' + S.categories.map(c => `<option>${c}</option>`).join('') + addOpt('category');
   const typ = document.getElementById('f-type');
   typ.innerHTML = '<option value="">Select…</option>' + S.types.map(t => `<option>${t}</option>`).join('') + addOpt('type');
   const frq = document.getElementById('f-freq');
@@ -7479,25 +7472,17 @@ function parseReimbFromDesc(desc) {
 // than just netting at the total level. Unlinked reimbursements continue
 // to net globally so older entries keep their previous behaviour.
 
-// Populate a <select> with the most recent expenses paid by `paidByPref`
-// first (the income's receiver — usually the person who got reimbursed
-// also paid the bill). Falls back to all recent expenses. Currently
-// selected value is preserved when present.
-function populateReimbursesPicker(selId, paidByPref, currentValue) {
+// Populate the "Reimburses" <select> with every expense, newest first.
+// The currently linked expense is kept in the list when present.
+function populateReimbursesPicker(selId, currentValue) {
   const sel = document.getElementById(selId);
   if (!sel) return;
   const fmtINR = n => '₹' + fmt(Math.round(Number(n) || 0));
   // Every expense is offered, not just recent ones: a reimbursement can arrive months
-  // later, and the search box narrows a long list. Same payer first, then newest.
-  const recent = [...(S.entries || [])]
-    .sort((a, b) => {
-      const ap = a.paidBy === paidByPref ? 0 : 1;
-      const bp = b.paidBy === paidByPref ? 0 : 1;
-      if (ap !== bp) return ap - bp;
-      return (b.date || '').localeCompare(a.date || '');
-    });
+  // later, and the search box narrows a long list. Always newest first.
+  const recent = [...(S.entries || [])].sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
   // Make sure the currently-linked entry is in the list even if older than
-  // the 120-day window or paid by someone else.
+  // the list or paid by someone else.
   if (currentValue && !recent.find(e => e.id === currentValue)) {
     const linked = (S.entries || []).find(e => e.id === currentValue);
     if (linked) recent.unshift(linked);
@@ -7516,8 +7501,7 @@ function onIncomeSourceChange(source) {
   const show = isReimbursementSource(source);
   row.style.display = show ? 'flex' : 'none';
   if (show) {
-    const recv = getPill('received') || currentUser;
-    populateReimbursesPicker('i-reimburses', recv, null);
+    populateReimbursesPicker('i-reimburses', null);
   }
 }
 
@@ -7527,9 +7511,8 @@ function onEditIncomeSourceChange(source) {
   const show = isReimbursementSource(source);
   row.style.display = show ? '' : 'none';
   if (show) {
-    const recv = getModalPill('received') || currentUser;
     const cur = Number(document.getElementById('edit-reimburses')?.dataset.preselect || 0) || null;
-    populateReimbursesPicker('edit-reimburses', recv, cur);
+    populateReimbursesPicker('edit-reimburses', cur);
   }
 }
 
@@ -9857,27 +9840,6 @@ const PICKER_GRID_IDS = new Set([
   'edit-account', 'edit-from', 'edit-to',
 ]);
 
-// The handful you actually use, learned from your own log — they sit on top
-// so the common pick is one tap without reading past the first row. Returns
-// option VALUES, most-used first.
-function pickerFrequentValues(sel, n = 6) {
-  const tally = (list, key) => list.reduce((m, r) => {
-    const k = r && r[key] != null ? String(r[key]) : '';
-    if (k) m[k] = (m[k] || 0) + 1;
-    return m;
-  }, {});
-  let counts = null;
-  if (['f-cat','edit-cat'].includes(sel.id)) counts = tally(S.entries, 'category');
-  else if (['i-source','edit-source'].includes(sel.id))          counts = tally(S.income, 'source');
-  if (!counts) return [];
-  const live = new Set([...sel.options].map(o => o.value).filter(Boolean));
-  return Object.entries(counts)
-    .filter(([k]) => live.has(k))
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, n)
-    .map(([k]) => k);
-}
-
 function renderPickerTile(o, idx, small) {
   const selected = !!o.value && o.value === __pickerTarget.value;
   // Account options read "HDFC Savings (Edwin · ₹1.2L)". In a tile the
@@ -9890,12 +9852,12 @@ function renderPickerTile(o, idx, small) {
     + ` onclick="selectPickerOption(${idx})">${body}</button>`;
 }
 
-// Grid layout: your most-used first, then everything else — inside its
-// <optgroup> headings where the select has them (the account lists do).
+// Grid layout: every option in the order of the list itself — inside its
+// <optgroup> headings where the select has them (the account lists do). Nothing
+// is reordered by use, so each choice stays where you expect it.
 // A search query collapses it to one flat grid of matches.
 function renderPickerGrid(allOpts, matches, q) {
   const html = [];
-  const used = new Set();
   // Options carrying a detail line (the accounts, "Name (Owner · balance)")
   // need a wider tile than a one-word category does.
   const grid = (opts, small) => {
@@ -9906,35 +9868,19 @@ function renderPickerGrid(allOpts, matches, q) {
       + opts.map(o => renderPickerTile(o, allOpts.indexOf(o), wide ? false : small)).join('')
       + '</div>';
   };
-  const byValue = v => allOpts.find(o => o.value === v);
-
-  // Worth a "Most used" row only when it is shorter than the full list —
-  // two of five accounts, yes; six of seven income sources, no.
-  const choices = allOpts.filter(o => o.value && o.value !== '__add__').length;
-  if (!q) {
-    const freq = pickerFrequentValues(__pickerTarget).map(byValue).filter(Boolean);
-    if (freq.length >= 2 && choices > freq.length + 1) {
-      freq.forEach(o => used.add(o));
-      html.push('<div class="picker-grid-lbl">Most used</div>', grid(freq, false));
-    }
-  }
 
   let body = '';
   for (const node of __pickerTarget.children) {
     if (node.tagName === 'OPTGROUP') {
-      const inner = [...node.children].filter(o => o.value && matches(o) && !used.has(o));
+      const inner = [...node.children].filter(o => o.value && matches(o));
       if (!inner.length) continue;
       body += `<div class="picker-grid-lbl">${escapeHtml(node.label || '')}</div>` + grid(inner, true);
     }
   }
-  // Flat options (no optgroups): one grid under a heading only when the
-  // "Most used" row above it needs separating from the rest.
+  // Flat options (no optgroups): one grid, in the order of the list itself.
   const flat = [...__pickerTarget.children]
-    .filter(n => n.tagName === 'OPTION' && n.value && n.value !== '__add__' && matches(n) && !used.has(n));
-  if (flat.length) {
-    if (used.size) html.push('<div class="picker-grid-lbl">Everything else</div>');
-    html.push(grid(flat, used.size > 0));
-  }
+    .filter(n => n.tagName === 'OPTION' && n.value && n.value !== '__add__' && matches(n));
+  if (flat.length) html.push(grid(flat, false));
   if (body) html.push(body);
 
   // "＋ Add new…" stays a full-width row at the bottom — it is an action,
@@ -9942,7 +9888,7 @@ function renderPickerGrid(allOpts, matches, q) {
   const addOpt = [...__pickerTarget.options].find(o => o.value === '__add__');
   if (addOpt && matches(addOpt)) html.push(renderPickerItem(addOpt, allOpts.indexOf(addOpt)));
 
-  return { html: html.join(''), any: used.size > 0 || flat.length > 0 || !!body };
+  return { html: html.join(''), any: flat.length > 0 || !!body };
 }
 
 function renderPickerOptions(query) {
